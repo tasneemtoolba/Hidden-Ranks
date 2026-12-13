@@ -25,12 +25,22 @@ const S = { Waiting: 1, Setup: 2, SetupCheck: 3, Active: 4, PendingFight: 5, Pen
 const TURN = 600;
 
 type Army = Map<number, number>; // square -> rank
+type RankInputs = Parameters<HiddenRanks["commitSetup"]>[1];
+type Squares = Parameters<HiddenRanks["commitSetup"]>[3];
 
 /** Player 0's default army (rows 0-1). Row 1 front: Scout Marshal Miner Spy General Captain Scout Bomb. */
 function armyA(): Army {
   return new Map([
-    [8, SCOUT], [9, MARSHAL], [10, MINER], [11, SPY], [12, GENERAL], [13, CAPTAIN], [14, SCOUT], [15, BOMB],
-    [0, FLAG], [1, BOMB],
+    [8, SCOUT],
+    [9, MARSHAL],
+    [10, MINER],
+    [11, SPY],
+    [12, GENERAL],
+    [13, CAPTAIN],
+    [14, SCOUT],
+    [15, BOMB],
+    [0, FLAG],
+    [1, BOMB],
   ]);
 }
 /** Player 1's default army: player 0's mirrored to rows 6-7 (same column per piece). */
@@ -38,7 +48,8 @@ function armyB(): Army {
   return new Map([...armyA()].map(([sq, r]) => [(7 - Math.floor(sq / 8)) * 8 + (sq % 8), r]));
 }
 function swap(army: Army, a: number, b: number): Army {
-  const ra = army.get(a), rb = army.get(b);
+  const ra = army.get(a),
+    rb = army.get(b);
   const out = new Map(army);
   out.delete(a);
   out.delete(b);
@@ -79,7 +90,7 @@ describe("HiddenRanks", function () {
       squares.push(sq);
     }
     const enc = await input.encrypt();
-    return game.connect(who).commitSetup(id, enc.handles as any, enc.inputProof, squares as any);
+    return game.connect(who).commitSetup(id, enc.handles as unknown as RankInputs, enc.inputProof, squares as Squares);
   }
 
   /** Public decryption; identical handles are requested once, as the contract expects. */
@@ -136,7 +147,9 @@ describe("HiddenRanks", function () {
     let hAddr: string;
 
     beforeEach(async function () {
-      harness = (await (await ethers.getContractFactory("HiddenRanksHarness")).deploy()) as unknown as HiddenRanksHarness;
+      harness = (await (
+        await ethers.getContractFactory("HiddenRanksHarness")
+      ).deploy()) as unknown as HiddenRanksHarness;
       hAddr = await harness.getAddress();
     });
 
@@ -235,7 +248,9 @@ describe("HiddenRanks", function () {
       for (let i = 0; i < 10; i++) input.add8(SCOUT);
       const enc = await input.encrypt();
       await expect(
-        game.connect(alice).commitSetup(id, enc.handles as any, enc.inputProof, [0, 0, 1, 2, 3, 4, 5, 6, 7, 8]),
+        game
+          .connect(alice)
+          .commitSetup(id, enc.handles as unknown as RankInputs, enc.inputProof, [0, 0, 1, 2, 3, 4, 5, 6, 7, 8]),
       ).to.be.revertedWithCustomError(game, "BadSquare");
     });
 
