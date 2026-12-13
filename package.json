@@ -85,7 +85,8 @@
     "deploy:sepolia": "hardhat deploy --network sepolia",
     "verify:sepolia": "hardhat verify --network sepolia",
     "export:abi": "node scripts/export-abi.mjs",
-    "node:local": "hardhat node --port 8545"
+    "node:local": "hardhat node --port 8545",
+    "bench": "cross-env BENCH=1 hardhat test test/Benchmark.ts"
   },
   "overrides": {
     "ws@>=7.0.0 <7.5.10": ">=7.5.10",
