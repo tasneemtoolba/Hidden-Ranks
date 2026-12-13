@@ -20,9 +20,11 @@
     "wagmi": "^2.19.5"
   },
   "devDependencies": {
+    "@fhevm/mock-utils": "^0.4.2",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "ethers": "^6.17.0",
     "typescript": "~5.9",
     "vite": "^8.4.2"
   }
