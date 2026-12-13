@@ -31,3 +31,4 @@ yarn.lock
 frontend/node_modules
 frontend/dist
 *.tsbuildinfo
+!frontend/.env.localnet

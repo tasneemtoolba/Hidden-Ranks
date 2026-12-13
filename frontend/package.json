@@ -7,7 +7,11 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "dev:local": "vite --mode localnet",
+    "build:local": "tsc -b && vite build --mode localnet",
+    "smoke:local": "tsx scripts/smoke-local.ts",
+    "e2e:local": "playwright test"
   },
   "dependencies": {
     "@rainbow-me/rainbowkit": "^2.2.11",
@@ -20,10 +24,16 @@
     "wagmi": "^2.19.5"
   },
   "devDependencies": {
+    "@fhevm/mock-utils": "^0.4.2",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "ethers": "^6.17.0",
+    "tsx": "^4.23.16",
     "typescript": "~5.9",
     "vite": "^8.4.2"
-  }
+  },
+  "packageManager": "npm@11.7.0"
 }

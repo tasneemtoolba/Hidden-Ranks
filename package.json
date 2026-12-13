@@ -83,7 +83,9 @@
     "chain": "hardhat node --network hardhat --no-deploy",
     "deploy:localhost": "hardhat deploy --network localhost",
     "deploy:sepolia": "hardhat deploy --network sepolia",
-    "verify:sepolia": "hardhat verify --network sepolia"
+    "verify:sepolia": "hardhat verify --network sepolia",
+    "export:abi": "node scripts/export-abi.mjs",
+    "node:local": "hardhat node --port 8545"
   },
   "overrides": {
     "ws@>=7.0.0 <7.5.10": ">=7.5.10",
