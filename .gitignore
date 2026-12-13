@@ -12,7 +12,8 @@ coverage
 dist
 node_modules
 types
-deployments
+deployments/*
+!deployments/sepolia/
 tmp
 
 # files
