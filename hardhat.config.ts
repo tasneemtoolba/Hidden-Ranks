@@ -1,3 +1,4 @@
+import "dotenv/config";
 import "@fhevm/hardhat-plugin";
 import "@nomicfoundation/hardhat-chai-matchers";
 import "@nomicfoundation/hardhat-ethers";
@@ -11,20 +12,22 @@ import "solidity-coverage";
 
 import "./tasks/accounts";
 
-// Run 'npx hardhat vars setup' to see the list of variables that need to be set
-
-const MNEMONIC: string = vars.get("MNEMONIC", "test test test test test test test test test test test junk");
-const INFURA_API_KEY: string = vars.get("INFURA_API_KEY", "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz");
+// Secrets come from .env (see .env.example) or `npx hardhat vars set`. Never commit .env.
+const MNEMONIC: string =
+  process.env.MNEMONIC || vars.get("MNEMONIC", "test test test test test test test test test test test junk");
+const SEPOLIA_RPC_URL: string =
+  process.env.SEPOLIA_RPC_URL || vars.get("SEPOLIA_RPC_URL", "https://ethereum-sepolia-rpc.publicnode.com");
 
 const config: HardhatUserConfig = {
   defaultNetwork: "hardhat",
   namedAccounts: {
     deployer: 0,
   },
+  // Verification via Sourcify (no API key). Etherscan is used only if ETHERSCAN_API_KEY is set.
+  sourcify: { enabled: true },
   etherscan: {
-    apiKey: {
-      sepolia: vars.get("ETHERSCAN_API_KEY", ""),
-    },
+    enabled: !!process.env.ETHERSCAN_API_KEY,
+    apiKey: { sepolia: process.env.ETHERSCAN_API_KEY || "" },
   },
   gasReporter: {
     currency: "USD",
@@ -54,7 +57,7 @@ const config: HardhatUserConfig = {
         count: 10,
       },
       chainId: 11155111,
-      url: `https://sepolia.infura.io/v3/${INFURA_API_KEY}`,
+      url: SEPOLIA_RPC_URL,
     },
   },
   paths: {
