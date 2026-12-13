@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "dev:local": "vite --mode localnet",
-    "build:local": "tsc -b && vite build --mode localnet"
+    "build:local": "tsc -b && vite build --mode localnet",
+    "smoke:local": "tsx scripts/smoke-local.ts"
   },
   "dependencies": {
     "@rainbow-me/rainbowkit": "^2.2.11",
@@ -28,6 +29,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "ethers": "^6.17.0",
+    "tsx": "^4.23.16",
     "typescript": "~5.9",
     "vite": "^8.4.2"
   }
