@@ -121,7 +121,11 @@ export function defaultLayout(player: 0 | 1): Map<number, number> {
 
 /** Random legal layout on the player's home rows. */
 export function randomLayout(player: 0 | 1): Map<number, number> {
-  const squares = homeSquares(player).sort(() => Math.random() - 0.5);
+  const squares = homeSquares(player);
+  for (let i = squares.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1)); // Fisher-Yates: every arrangement equally likely
+    [squares[i], squares[j]] = [squares[j], squares[i]];
+  }
   const layout = new Map<number, number>();
   ARMY.forEach((r, i) => layout.set(squares[i], r));
   return layout;
