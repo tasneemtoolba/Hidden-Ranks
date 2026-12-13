@@ -10,7 +10,8 @@
     "typecheck": "tsc -b",
     "dev:local": "vite --mode localnet",
     "build:local": "tsc -b && vite build --mode localnet",
-    "smoke:local": "tsx scripts/smoke-local.ts"
+    "smoke:local": "tsx scripts/smoke-local.ts",
+    "e2e:local": "playwright test"
   },
   "dependencies": {
     "@rainbow-me/rainbowkit": "^2.2.11",
@@ -24,6 +25,7 @@
   },
   "devDependencies": {
     "@fhevm/mock-utils": "^0.4.2",
+    "@playwright/test": "^1.66.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
