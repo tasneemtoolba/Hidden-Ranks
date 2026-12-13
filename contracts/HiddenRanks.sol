@@ -29,8 +29,14 @@ contract HiddenRanks is ZamaEthereumConfig {
     /// @dev Valid army as a packed histogram: 4 bits per rank, nibble r = number of pieces of rank r.
     ///      Flag x1, Spy x1, Scout x2, Miner x1, Captain(6) x1, General(9) x1, Marshal(10) x1, Bomb(11) x2.
     uint64 internal constant ARMY_HISTOGRAM =
-        (1 << (4 * 0)) | (1 << (4 * 1)) | (2 << (4 * 2)) | (1 << (4 * 3)) |
-        (1 << (4 * 6)) | (1 << (4 * 9)) | (1 << (4 * 10)) | (2 << (4 * 11));
+        (1 << (4 * 0)) |
+            (1 << (4 * 1)) |
+            (2 << (4 * 2)) |
+            (1 << (4 * 3)) |
+            (1 << (4 * 6)) |
+            (1 << (4 * 9)) |
+            (1 << (4 * 10)) |
+            (2 << (4 * 11));
 
     // ───────────────────────────── Game state ─────────────────────────────
 
@@ -320,10 +326,7 @@ contract HiddenRanks is ZamaEthereumConfig {
 
     function resign(uint256 gameId) external {
         Game storage g = _games[gameId];
-        require(
-            g.status == Status.Setup || g.status == Status.Active || g.status == Status.PendingFight,
-            BadStatus()
-        );
+        require(g.status == Status.Setup || g.status == Status.Active || g.status == Status.PendingFight, BadStatus());
         uint8 p = _playerIndex(g, msg.sender);
         emit Resigned(gameId, p);
         _requestSettlement(gameId, 1 - p);
