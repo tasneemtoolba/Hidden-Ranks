@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
@@ -11,6 +12,12 @@ const isolation = {
 
 export default defineConfig({
   plugins: [react()],
+  resolve: {
+    alias: {
+      // @fhevm/mock-utils (local mode only) imports the deprecated relayer SDK; see src/fhe/relayerSdkStub.ts.
+      "@zama-fhe/relayer-sdk/node": fileURLToPath(new URL("./src/fhe/relayerSdkStub.ts", import.meta.url)),
+    },
+  },
   server: { headers: isolation },
   preview: { headers: isolation },
 });
