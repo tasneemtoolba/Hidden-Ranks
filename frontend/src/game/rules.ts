@@ -65,8 +65,7 @@ export const row = (sq: number) => Math.floor(sq / 8);
 export const col = (sq: number) => sq % 8;
 
 /** The 16 home squares of a player (0: rows 0-1, 1: rows 6-7). */
-export const homeSquares = (player: 0 | 1) =>
-  Array.from({ length: 16 }, (_, i) => (player === 0 ? i : 48 + i));
+export const homeSquares = (player: 0 | 1) => Array.from({ length: 16 }, (_, i) => (player === 0 ? i : 48 + i));
 
 export const isMovable = (rank: number | undefined) => rank !== undefined && rank !== RANK.FLAG && rank !== RANK.BOMB;
 

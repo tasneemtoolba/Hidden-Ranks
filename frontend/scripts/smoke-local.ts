@@ -20,7 +20,8 @@ async function send(account: Address, functionName: string, args: unknown[]) {
   if (r.status !== "success") throw new Error(`${functionName} reverted`);
 }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const read = (functionName: string, args: unknown[]) => pub.readContract({ address: GAME, abi, functionName, args } as any) as Promise<any>;
+const read = (functionName: string, args: unknown[]) =>
+  pub.readContract({ address: GAME, abi, functionName, args } as any) as Promise<any>;
 
 const army = [2, 10, 3, 1, 9, 6, 2, 11, 0, 11];
 const sqA = [8, 9, 10, 11, 12, 13, 14, 15, 0, 1];
@@ -34,7 +35,10 @@ async function main() {
   const id = (await read("gameCount", [])) as bigint;
   await send(B, "joinGame", [id]);
 
-  for (const [who, squares] of [[A, sqA], [B, sqB]] as const) {
+  for (const [who, squares] of [
+    [A, sqA],
+    [B, sqB],
+  ] as const) {
     const enc = await fhe.encryptU8(GAME, who, army);
     await send(who, "commitSetup", [id, enc.handles, enc.inputProof, squares]);
   }

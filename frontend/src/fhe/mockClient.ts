@@ -48,7 +48,10 @@ export async function createMockClient(rpcUrl: string, getUser: () => Address | 
       const input = instance.createEncryptedInput(contract, user);
       for (const v of values) input.add8(v);
       const enc = await input.encrypt();
-      return { handles: enc.handles.map((h) => ethers.hexlify(h) as Hex), inputProof: ethers.hexlify(enc.inputProof) as Hex };
+      return {
+        handles: enc.handles.map((h) => ethers.hexlify(h) as Hex),
+        inputProof: ethers.hexlify(enc.inputProof) as Hex,
+      };
     },
 
     // Mock: enforce the same ACL rule as the KMS (both the user and the contract must be allowed),

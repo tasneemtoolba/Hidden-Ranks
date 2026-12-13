@@ -26,9 +26,10 @@ function MockFheProvider({ children }: { children: ReactNode }) {
     import("./mockClient")
       .then(({ createMockClient }) => createMockClient(LOCAL_RPC_URL, () => userRef.current))
       .then((client) => !cancelled && setState({ client, error: null }))
-      .catch((e: unknown) =>
-        !cancelled &&
-        setState({ client: null, error: `Local FHEVM mock node not reachable at ${LOCAL_RPC_URL}: ${String(e)}` }),
+      .catch(
+        (e: unknown) =>
+          !cancelled &&
+          setState({ client: null, error: `Local FHEVM mock node not reachable at ${LOCAL_RPC_URL}: ${String(e)}` }),
       );
     return () => {
       cancelled = true;

@@ -221,8 +221,12 @@ export function useAutomation(game: GameView | null | undefined, me: 0 | 1 | nul
     if (!client || !game || me === null) return;
     const opp = (1 - me) as 0 | 1;
 
-    let task: { key: string; label: string; handles: Hex[]; submit: (cleartexts: Hex, proof: Hex) => Promise<unknown> } | null =
-      null;
+    let task: {
+      key: string;
+      label: string;
+      handles: Hex[];
+      submit: (cleartexts: Hex, proof: Hex) => Promise<unknown>;
+    } | null = null;
     const unique = (hs: readonly Hex[]) => [...new Set(hs.map(lower))] as Hex[];
 
     if (game.status === Status.SetupCheck) {
@@ -270,7 +274,10 @@ export function useAutomation(game: GameView | null | undefined, me: 0 | 1 | nul
           setLog((l) => [{ label: t.label, ms }, ...l].slice(0, 6));
           if (t.key.startsWith("cheat:")) {
             const v = res.clearValues[lower(t.handles[0])];
-            if (v === true || v === 1n) await send("reportIllegal", [game.id, opp, res.abiEncodedClearValues, res.decryptionProof], { quiet: true });
+            if (v === true || v === 1n)
+              await send("reportIllegal", [game.id, opp, res.abiEncodedClearValues, res.decryptionProof], {
+                quiet: true,
+              });
           } else {
             await t.submit(res.abiEncodedClearValues, res.decryptionProof);
           }
