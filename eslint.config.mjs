@@ -21,6 +21,7 @@ export default tseslint.config(
       "*.env",
       "*.log",
       "coverage.json",
+      "frontend/**",
     ],
   },
   eslint.configs.recommended,
