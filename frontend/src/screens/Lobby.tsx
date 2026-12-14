@@ -9,6 +9,7 @@ import { useTx } from "../game/hooks";
 import { Status } from "../game/rules";
 import { goToGame } from "../App";
 import { short } from "../components/Board";
+import { ErrorNote } from "../components/ErrorNote";
 
 const DURATIONS = [
   { label: "2 min", s: 120 },
@@ -197,7 +198,7 @@ export function Lobby() {
           </section>
         </div>
       )}
-      {error && <p className="notice notice--error">{error}</p>}
+      <ErrorNote message={error} />
     </div>
   );
 }

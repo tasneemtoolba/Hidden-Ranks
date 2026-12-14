@@ -4,6 +4,8 @@ import { Lobby } from "./screens/Lobby";
 import { GameScreen } from "./screens/GameScreen";
 import { useFhe } from "./fhe/FheProvider";
 import { IS_LOCAL } from "./network";
+import { ErrorNote } from "./components/ErrorNote";
+import { NetworkGuard } from "./components/NetworkGuard";
 
 function useHashRoute() {
   const [hash, setHash] = useState(window.location.hash);
@@ -66,7 +68,8 @@ export default function App() {
           <WalletPill gameId={gameId} />
         </div>
       </header>
-      {error && <p className="notice notice--error">{error}</p>}
+      <NetworkGuard />
+      <ErrorNote message={error} />
       <main>{gameId === null ? <Lobby /> : <GameScreen id={gameId} />}</main>
       <footer className="footer">
         Ranks are encrypted with Zama FHEVM · fights are computed on ciphertexts · only the outcome is ever revealed
