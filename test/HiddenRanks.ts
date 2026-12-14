@@ -331,6 +331,107 @@ describe("HiddenRanks", function () {
     });
   });
 
+  // ───────────── board geometry ─────────────
+
+  describe("board geometry", function () {
+    it("pieces move sideways along a row, both ways", async function () {
+      const id = await startGame();
+      await play(id, alice, 12, 20); // General up into row 2
+      await play(id, bob, 52, 44);
+      await play(id, alice, 20, 21); // right
+      await play(id, bob, 44, 36);
+      await play(id, alice, 21, 20); // left
+      expect(await cheatFlags(id)).to.deep.eq([false, false]);
+      expect(Number((await game.getBoard(id))[20])).to.eq(1);
+    });
+
+    it("a Scout runs sideways across empty squares, but not over a piece or a lake", async function () {
+      const id = await startGame();
+      await play(id, alice, 14, 22); // Scout up into row 2
+      await play(id, bob, 52, 44);
+      await play(id, alice, 22, 16); // six squares left along row 2
+      await play(id, bob, 44, 36);
+      expect(await cheatFlags(id)).to.deep.eq([false, false]);
+
+      await play(id, alice, 16, 24); // up into row 3, next to the c4 lake
+      await play(id, bob, 36, 28);
+      await expect(game.connect(alice).move(id, 24, 31)).to.be.revertedWithCustomError(game, "BadMove"); // over c4
+      await expect(game.connect(alice).move(id, 24, 29)).to.be.revertedWithCustomError(game, "BadMove"); // into f4
+      await play(id, alice, 24, 25); // one step right is fine
+      expect(await cheatFlags(id)).to.deep.eq([false, false]);
+    });
+
+    it("rejects squares off the board and moving onto your own piece", async function () {
+      const id = await startGame();
+      await expect(game.connect(alice).move(id, 64, 56)).to.be.revertedWithCustomError(game, "BadSquare");
+      await expect(game.connect(alice).move(id, 8, 64)).to.be.revertedWithCustomError(game, "BadSquare");
+      await expect(game.connect(alice).move(id, 8, 9)).to.be.reverted; // own Marshal on b2
+      await expect(game.connect(alice).move(id, 8, 8)).to.be.reverted; // no move at all
+    });
+
+    it("all four lakes are blocked", async function () {
+      for (const sq of [26, 29, 34, 37]) expect(await game.isLake(sq)).to.eq(true);
+      for (const sq of [25, 27, 28, 30, 33, 35, 36, 38]) expect(await game.isLake(sq)).to.eq(false);
+    });
+  });
+
+  // ───────────── guards ─────────────
+
+  describe("guards", function () {
+    it("turn duration must be between one minute and one day", async function () {
+      await expect(game.connect(alice).createGame(59)).to.be.revertedWithCustomError(game, "BadMove");
+      await expect(game.connect(alice).createGame(86401)).to.be.revertedWithCustomError(game, "BadMove");
+      await game.connect(alice).createGame(60);
+      await game.connect(alice).createGame(86400);
+      expect(await game.gameCount()).to.eq(2n);
+    });
+
+    it("every action checks the game status", async function () {
+      await game.connect(alice).createGame(TURN);
+      const waiting = await game.gameCount();
+      await expect(commit(waiting, alice, armyA())).to.be.revertedWithCustomError(game, "BadStatus");
+      await expect(game.connect(alice).resign(waiting)).to.be.revertedWithCustomError(game, "BadStatus");
+
+      const setup = await createAndJoin();
+      await expect(game.connect(carol).joinGame(setup)).to.be.revertedWithCustomError(game, "BadStatus");
+      await expect(game.resolveSetup(setup, "0x", "0x")).to.be.revertedWithCustomError(game, "BadStatus");
+      await expect(game.connect(alice).move(setup, 8, 16)).to.be.revertedWithCustomError(game, "BadStatus");
+      await expect(game.reportIllegal(setup, 0, "0x", "0x")).to.be.revertedWithCustomError(game, "BadStatus");
+      await expect(game.connect(alice).cancel(setup)).to.be.revertedWithCustomError(game, "BadStatus");
+
+      const active = await startGame();
+      await expect(commit(active, alice, armyA())).to.be.revertedWithCustomError(game, "BadStatus");
+      await expect(game.resolve(active, "0x", "0x")).to.be.revertedWithCustomError(game, "BadStatus");
+      await expect(game.settle(active, "0x", "0x")).to.be.revertedWithCustomError(game, "BadStatus");
+      await expect(game.reportIllegal(active, 2, "0x", "0x")).to.be.revertedWithCustomError(game, "NotPlayer");
+
+      await game.connect(alice).resign(active);
+      await expect(game.connect(alice).move(active, 8, 16)).to.be.revertedWithCustomError(game, "BadStatus");
+      await expect(game.connect(bob).resign(active)).to.be.revertedWithCustomError(game, "BadStatus");
+      await expect(game.connect(bob).claimTimeoutWin(active)).to.be.reverted;
+      await settle(active);
+      await expect(game.settle(active, "0x", "0x")).to.be.revertedWithCustomError(game, "BadStatus");
+    });
+
+    it("a player can resign during setup", async function () {
+      const id = await createAndJoin();
+      await game.connect(bob).resign(id);
+      expect(Number((await settle(id)).winner)).to.eq(0);
+    });
+
+    it("a setup nobody committed to can be cancelled after the deadline, as a draw", async function () {
+      const id = await createAndJoin();
+      await expect(game.connect(alice).cancel(id)).to.be.revertedWithCustomError(game, "BadStatus"); // too early
+      await time.increase(TURN + 1);
+      await expect(game.connect(alice).claimTimeoutWin(id)).to.be.revertedWithCustomError(game, "BadStatus");
+      await expect(game.connect(carol).cancel(id)).to.be.revertedWithCustomError(game, "NotPlayer");
+      await game.connect(bob).cancel(id);
+      const g = await game.getGame(id);
+      expect(Number(g.status)).to.eq(S.Finished);
+      expect(g.draw).to.eq(true);
+    });
+  });
+
   // ───────────── fights on the board ─────────────
 
   describe("fights", function () {

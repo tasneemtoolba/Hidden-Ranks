@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",
+    "test": "vitest run",
     "dev:local": "vite --mode localnet",
     "build:local": "tsc -b && vite build --mode localnet",
     "smoke:local": "tsx scripts/smoke-local.ts",
@@ -33,7 +34,8 @@
     "ethers": "^6.17.0",
     "tsx": "^4.23.16",
     "typescript": "~5.9",
-    "vite": "^8.4.2"
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
   },
   "packageManager": "npm@11.7.0"
 }
