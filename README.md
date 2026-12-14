@@ -1,23 +1,39 @@
 # Hidden Ranks
 
-**A two-player hidden-rank war game, played entirely on-chain on Sepolia with Zama FHEVM.**
+**A hidden-rank war game where even the blockchain can't see your army.** Two players, an 8×8 board, ranks encrypted
+with Zama FHEVM, fights computed on ciphertexts, played fully on-chain on Sepolia.
 
-Each player sets out 10 pieces on an 8×8 board. Everyone can see where the pieces are, but nobody, not even the
-contract, can see what they are. When two pieces meet, the contract compares their encrypted ranks and reveals only who
-won. Capture the enemy Flag to win.
+**▶ Play: [hidden-ranks.vercel.app](https://hidden-ranks.vercel.app)** · Contract on Sepolia:
+[`CONTRACT_ADDRESS`](https://sepolia.etherscan.io/address/CONTRACT_ADDRESS#code) · Video: _VIDEO_LINK_
+
+![The war room: your pieces show their rank, the enemy's are "?", and a Scout is about to attack](docs/screenshots/battle.png)
+
+Everyone can see where the pieces are; nobody, not even the contract, can see what they are. When two pieces meet, the
+contract compares their encrypted ranks and reveals only who won. Who moves first is an encrypted on-chain coin flip.
+Capture the enemy Flag to win.
 
 Inspired by classic hidden-rank war games. These games could never run on a public chain before: put the ranks on-chain
 and anyone can read them; keep them off-chain and you need a trusted referee. With FHE, the contract _is_ the referee,
 and it never sees the pieces.
 
-|                   |                                                                             |
-| ----------------- | --------------------------------------------------------------------------- |
-| Network           | Sepolia (chain id 11155111)                                                 |
-| Contract          | _added after the Sepolia deployment, see [`deployments/`](deployments/)_    |
-| Live demo         | _added once the frontend is hosted_                                         |
-| Contract source   | [`contracts/HiddenRanks.sol`](contracts/HiddenRanks.sol), ~520 lines        |
-| Tests             | 52 contract tests (100% statements, 97% branches) + 19 frontend tests + E2E |
-| Gas and HCU table | [`docs/benchmarks.md`](docs/benchmarks.md)                                  |
+**Run it locally in two minutes** (no wallet extension, no testnet ETH):
+
+```bash
+npm install && npm run node:local                     # terminal 1: FHEVM mock node + HiddenRanks
+cd frontend && npm install && npm run dev:local       # terminal 2: open http://localhost:5173 in two tabs
+```
+
+|                   |                                                                                                              |
+| ----------------- | ------------------------------------------------------------------------------------------------------------ |
+| Network           | Sepolia (chain id 11155111), contract verified on Sourcify                                                   |
+| Contract source   | [`contracts/HiddenRanks.sol`](contracts/HiddenRanks.sol)                                                     |
+| Tests             | 56 contract tests (98% statements, 97% branches) + 19 frontend unit tests + a Playwright game in the browser |
+| Gas and HCU table | [`docs/benchmarks.md`](docs/benchmarks.md)                                                                   |
+| Deployment record | [`deployments/sepolia/`](deployments/sepolia/)                                                               |
+
+| Setup                                                             | Fight                                                                          | Game over                                       |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------- |
+| ![Deploying an army on the home rows](docs/screenshots/setup.png) | ![The fight overlay: only the outcome is revealed](docs/screenshots/fight.png) | ![Victory screen](docs/screenshots/victory.png) |
 
 ---
 
@@ -105,8 +121,13 @@ encrypted per-player flag: `cheated = cheated OR illegal`. How that flag is used
 
 ## Fairness
 
-Hidden Ranks has **no randomness**. Every outcome follows from the two players' encrypted setups and their public moves.
-Fairness comes from being able to verify every result:
+Every result can be verified, and the one element of chance is drawn on-chain:
+
+- **Who moves first is an encrypted on-chain coin flip.** `joinGame` draws `FHE.randEbool()`. The coin stays encrypted,
+  and not even publicly decryptable, until both armies are committed, so nobody can tailor an army to moving first or
+  second. It is then revealed together with the army check in one KMS-signed decryption, and `resolveSetup` checks the
+  proof before setting the turn. Tests cover a forged coin, the coin staying secret during setup, and both players
+  winning the flip.
 
 - **Every decryption the contract acts on is proven.** Army validity, fight outcomes and cheat flags are decrypted by
   Zama's KMS. Anyone can submit them to the contract, which accepts them only with a valid KMS signature
@@ -145,10 +166,11 @@ sequenceDiagram
     A->>C: commitSetup(encRanks, proof, squares)
     B->>C: commitSetup(encRanks, proof, squares)
     C->>Z: histogram check → ebool valid (public)
-    A->>Z: publicDecrypt(valid0, valid1)
+    Note over C,Z: coin flip FHE.randEbool() drawn at join,<br/>revealed only now
+    A->>Z: publicDecrypt(valid0, valid1, coin)
     Z-->>A: cleartexts + KMS proof
     A->>C: resolveSetup(cleartexts, proof)
-    Note over A,C: game is Active
+    Note over A,C: game is Active, coin winner moves first
     A->>Z: userDecrypt(own ranks) → shown only to A
     A->>C: move(from, to) onto an enemy piece
     C->>Z: _fight(atk, def) → euint8 outcome (public)
@@ -161,7 +183,7 @@ sequenceDiagram
 ```
 contracts/HiddenRanks.sol           the game: lobby, setup check, moves, _fight, settlement
 contracts/test/HiddenRanksHarness   exposes _fight to unit tests
-test/HiddenRanks.ts                 52 tests on the FHEVM mock
+test/HiddenRanks.ts                 56 tests on the FHEVM mock
 test/Benchmark.ts                   gas / FHE ops / HCU per action (BENCH=1)
 frontend/src/fhe/                   3-method FHE adapter: Zama SDK (Sepolia) or mock-utils (local)
 frontend/src/game/                  rules mirrored from the contract, hooks, automation
@@ -191,7 +213,7 @@ Requires Node 20+ and npm 11 (the frontend lock file is written by npm 11).
 ```bash
 npm install
 npm run compile
-npm test                 # 52 contract tests on the FHEVM mock
+npm test                 # 56 contract tests on the FHEVM mock
 npm run coverage
 npm run bench            # regenerates docs/benchmarks.md
 ```
@@ -227,6 +249,7 @@ npm run dev
 | Suite                      | What it covers                                                                                                                                                |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `_fight rules` (16)        | Every special case through a harness: Spy vs Marshal both ways, Miner vs Bomb, Bombs vs everything else, equal ranks, flag capture                            |
+| `first move`               | The coin decides the turn and both players win it across games, it can't be decrypted before both commits, a forged coin is rejected                          |
 | `lobby and setup`          | Valid and invalid armies, the rank-16 aliasing attack, both armies invalid, squares outside home rows, duplicates, each player decrypts only their own pieces |
 | `moves` / `board geometry` | Turn order, diagonals, lakes, jumping, sideways moves, Scout runs, board edges, illegal moves flagged and reported                                            |
 | `fights`                   | Scout vs Scout, Miner defuses a Bomb, a Bomb survives, Spy kills the Marshal, illegal attacks, forged outcomes                                                |
