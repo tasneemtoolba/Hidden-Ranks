@@ -304,6 +304,11 @@ button.pill {
   gap: 8px;
   flex-wrap: wrap;
 }
+.card--right .btnrow .btn {
+  flex: 1;
+  padding: 10px 8px;
+  font-size: 0.92rem;
+}
 
 .input {
   flex: 1;
