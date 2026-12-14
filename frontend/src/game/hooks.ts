@@ -14,6 +14,17 @@ export interface FightEvent {
   from: number;
   to: number;
   outcome: number;
+  attacker: 0 | 1 | null;
+}
+
+/** One line of the battle log: a quiet move, or an attack and (once decrypted) its outcome. */
+export interface LogEntry {
+  key: string;
+  player: 0 | 1;
+  from: number;
+  to: number;
+  attack: boolean;
+  outcome?: number;
 }
 
 export interface GameView {
@@ -36,6 +47,7 @@ export interface GameView {
   armyValid: readonly [Hex, Hex];
   pendingOutcome: Hex;
   fights: FightEvent[];
+  log: LogEntry[]; // oldest first
 }
 
 /** How far back to look for this game's events on Sepolia (~1.5h of blocks); everything locally. */
@@ -57,16 +69,42 @@ export function useGame(id: bigint | null) {
         c.readContract({ ...base, functionName: "getCheatHandles", args: [id!] }),
         c.readContract({ ...base, functionName: "getArmyValidHandles", args: [id!] }),
         c.readContract({ ...base, functionName: "getPendingOutcomeHandle", args: [id!] }),
-        c.getBlockNumber(),
+        c.getBlockNumber({ cacheTime: 0 }), // viem caches the head; a stale one would hide the newest events
       ]);
       if (Number(g.status) === Status.None) return null;
-      const logs = await c.getContractEvents({
-        ...base,
-        eventName: "FightResolved",
+      const range = {
         args: { gameId: id! },
         fromBlock: IS_LOCAL || head < LOG_WINDOW ? 0n : head - LOG_WINDOW,
-        toBlock: head,
-      });
+        toBlock: "latest" as const,
+      };
+      const [moved, started, resolved] = await Promise.all([
+        c.getContractEvents({ ...base, ...range, eventName: "Moved" }),
+        c.getContractEvents({ ...base, ...range, eventName: "FightStarted" }),
+        c.getContractEvents({ ...base, ...range, eventName: "FightResolved" }),
+      ]);
+      const order = (l: { blockNumber: bigint; logIndex: number }) => Number(l.blockNumber) * 1e5 + l.logIndex;
+      const attackTxs = new Set(started.map((l) => l.transactionHash));
+      const log: LogEntry[] = moved.map((l) => ({
+        key: `${l.blockNumber}-${l.logIndex}`,
+        player: Number(l.args.player) as 0 | 1,
+        from: Number(l.args.from),
+        to: Number(l.args.to),
+        attack: attackTxs.has(l.transactionHash),
+      }));
+      const fights: FightEvent[] = [];
+      for (const r of [...resolved].sort((x, y) => order(x) - order(y))) {
+        const from = Number(r.args.from);
+        const to = Number(r.args.to);
+        const entry = log.find((e) => e.attack && e.outcome === undefined && e.from === from && e.to === to);
+        if (entry) entry.outcome = Number(r.args.outcome);
+        fights.push({
+          key: `${r.blockNumber}-${r.logIndex}`,
+          from,
+          to,
+          outcome: Number(r.args.outcome),
+          attacker: entry ? entry.player : null,
+        });
+      }
       return {
         id: id!,
         players: g.players,
@@ -86,12 +124,8 @@ export function useGame(id: bigint | null) {
         cheat,
         armyValid,
         pendingOutcome,
-        fights: logs.map((l) => ({
-          key: `${l.blockNumber}-${l.logIndex}`,
-          from: Number(l.args.from),
-          to: Number(l.args.to),
-          outcome: Number(l.args.outcome),
-        })),
+        fights,
+        log,
       };
     },
   });
@@ -126,12 +160,14 @@ export function useTx() {
   const queryClient = useQueryClient();
   const { writeContractAsync } = useWriteContract();
   const [pending, setPending] = useState<string | null>(null);
+  const [stage, setStage] = useState<"wallet" | "mining" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const send = useCallback(
     async (functionName: WriteName, args: readonly unknown[], opts: { quiet?: boolean } = {}) => {
       if (!opts.quiet) {
         setPending(functionName);
+        setStage("wallet");
         setError(null);
       }
       try {
@@ -142,6 +178,7 @@ export function useTx() {
           args,
           chainId: CHAIN.id,
         } as Parameters<typeof writeContractAsync>[0]);
+        if (!opts.quiet) setStage("mining");
         const receipt = await waitForTransactionReceipt(config, { hash, chainId: CHAIN.id });
         if (receipt.status !== "success") throw new Error(`${functionName} reverted`);
         await queryClient.invalidateQueries({ queryKey: ["game"] });
@@ -150,13 +187,26 @@ export function useTx() {
         if (!opts.quiet) setError(prettyError(e));
         throw e;
       } finally {
-        if (!opts.quiet) setPending(null);
+        if (!opts.quiet) {
+          setPending(null);
+          setStage(null);
+        }
       }
     },
     [config, queryClient, writeContractAsync],
   );
 
-  return { send, pending, error, clearError: () => setError(null) };
+  const stageText =
+    stage === "wallet"
+      ? IS_LOCAL
+        ? "Sending transaction…"
+        : "Confirm in your wallet…"
+      : stage === "mining"
+        ? IS_LOCAL
+          ? "Mining…"
+          : "Waiting for the Sepolia block…"
+        : null;
+  return { send, pending, stage: stageText, error, clearError: () => setError(null) };
 }
 
 /**
@@ -205,6 +255,13 @@ export interface AutoLog {
   ms: number;
 }
 
+/** What the automation is doing right now, for progress UI. */
+export interface AutoWork {
+  label: string;
+  attempt: number; // 1-based
+  since: number; // Date.now() when it started
+}
+
 /**
  * Keeps the game moving without either player having to click: publicly decrypts and submits
  * setup checks, fight outcomes and settlements, and reports the opponent if their public cheat flag turns true.
@@ -215,7 +272,7 @@ export function useAutomation(game: GameView | null | undefined, me: 0 | 1 | nul
   const { send } = useTx();
   const done = useRef(new Set<string>());
   const [log, setLog] = useState<AutoLog[]>([]);
-  const [working, setWorking] = useState<string | null>(null);
+  const [working, setWorking] = useState<AutoWork | null>(null);
 
   useEffect(() => {
     if (!client || !game || me === null) return;
@@ -232,21 +289,21 @@ export function useAutomation(game: GameView | null | undefined, me: 0 | 1 | nul
     if (game.status === Status.SetupCheck) {
       task = {
         key: `setup:${game.armyValid.join()}`,
-        label: "Verifying both armies",
+        label: "Waiting for Zama to decrypt the army check…",
         handles: unique(game.armyValid),
         submit: (c, p) => send("resolveSetup", [game.id, c, p], { quiet: true }),
       };
     } else if (game.status === Status.PendingFight) {
       task = {
         key: `fight:${game.pendingOutcome}`,
-        label: "Decrypting fight outcome",
+        label: "Waiting for Zama to decrypt the result…",
         handles: [game.pendingOutcome],
         submit: (c, p) => send("resolve", [game.id, c, p], { quiet: true }),
       };
     } else if (game.status === Status.PendingSettlement) {
       task = {
         key: `settle:${game.cheat.join()}`,
-        label: "Checking both cheat flags before settling",
+        label: "Waiting for Zama to decrypt both cheat flags…",
         handles: unique(game.cheat),
         submit: (c, p) => send("settle", [game.id, c, p], { quiet: true }),
       };
@@ -254,7 +311,7 @@ export function useAutomation(game: GameView | null | undefined, me: 0 | 1 | nul
       const h = game.cheat[opp];
       task = {
         key: `cheat:${opp}:${h}`,
-        label: "Checking opponent's move legality",
+        label: "Checking your opponent's last move…",
         handles: [h],
         submit: async () => undefined, // replaced below: only report when the flag is true
       };
@@ -262,12 +319,14 @@ export function useAutomation(game: GameView | null | undefined, me: 0 | 1 | nul
     if (!task || done.current.has(task.key)) return;
     const t = task;
     done.current.add(t.key);
-    setWorking(t.label);
+    const since = Date.now();
+    setWorking({ label: t.label, attempt: 1, since });
     const started = performance.now();
 
     (async () => {
       // Nodes and the coprocessor can lag behind a mined tx: retry for a while.
       for (let attempt = 0; attempt < (IS_LOCAL ? 5 : 30); attempt++) {
+        if (attempt > 0) setWorking({ label: t.label, attempt: attempt + 1, since });
         try {
           const res = await client.publicDecrypt(t.handles);
           const ms = Math.round(performance.now() - started);

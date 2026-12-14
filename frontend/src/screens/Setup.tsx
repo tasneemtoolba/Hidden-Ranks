@@ -1,10 +1,11 @@
 import { useMemo, useState, type DragEvent } from "react";
 import { useAccount } from "wagmi";
-import { ARMY, PIECES, homeSquares, defaultLayout, randomLayout, squareName } from "../game/rules";
+import { ARMY, PIECES, ROSTER, homeSquares, defaultLayout, randomLayout, squareName } from "../game/rules";
 import { useTx, prettyError, type GameView } from "../game/hooks";
 import { useFhe } from "../fhe/FheProvider";
 import { GAME_ADDRESS } from "../network";
-import { viewOrder } from "../components/Board";
+import { Board, Tile, short } from "../components/Board";
+import { Progress } from "../components/Progress";
 
 type Pick = { kind: "tray"; rank: number } | { kind: "square"; sq: number } | null;
 
@@ -15,19 +16,27 @@ function trayOf(layout: Map<number, number>): number[] {
   return left;
 }
 
-export function Setup({ game, me }: { game: GameView; me: 0 | 1 }) {
+const mmss = (s: number) => {
+  const t = Math.max(0, s);
+  return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+};
+
+export function Setup({ game, me, now }: { game: GameView; me: 0 | 1; now: number }) {
   const { address } = useAccount();
   const { client } = useFhe();
-  const { send, pending, error } = useTx();
+  const { send, pending, stage, error } = useTx();
   const [layout, setLayout] = useState<Map<number, number>>(() => defaultLayout(me));
   const [pick, setPick] = useState<Pick>(null);
   const [phase, setPhase] = useState<string | null>(null);
   const [encError, setEncError] = useState<string | null>(null);
 
   const home = useMemo(() => new Set(homeSquares(me)), [me]);
-  // Only the two home rows, oriented like the battle board (front row on top).
-  const squares = viewOrder(me).filter((sq) => home.has(sq));
   const tray = trayOf(layout);
+  const committed = game.committed[me];
+  const opp = game.players[1 - me];
+
+  // My layout on top of the public board (the opponent's committed squares show as "?").
+  const owners = game.owners.map((o, sq) => (home.has(sq) && !committed ? (layout.has(sq) ? me + 1 : 0) : o));
 
   const place = (target: number, source: Pick) => {
     if (!source) return;
@@ -68,7 +77,7 @@ export function Setup({ game, me }: { game: GameView; me: 0 | 1 }) {
         address,
         entries.map(([, r]) => r),
       );
-      setPhase("Committing encrypted ranks on-chain…");
+      setPhase(null);
       await send("commitSetup", [game.id, enc.handles, enc.inputProof, entries.map(([sq]) => sq)]);
     } catch (e) {
       setEncError(prettyError(e));
@@ -77,97 +86,131 @@ export function Setup({ game, me }: { game: GameView; me: 0 | 1 }) {
     }
   };
 
-  if (game.committed[me]) {
-    return (
-      <section className="panel center">
-        <h2>Army committed</h2>
-        <p className="muted">
-          Your ranks are on-chain as ciphertexts.{" "}
-          {game.committed[1 - me] ? "Verifying both armies…" : "Waiting for your opponent to deploy…"}
-        </p>
-      </section>
-    );
-  }
+  const busy = phase ?? (pending === "commitSetup" ? stage : null);
+  const left = game.deadline - now;
 
   return (
-    <section className="setup">
-      <div className="panel">
-        <h2>Deploy your army</h2>
-        <p className="muted">
-          Place all 10 pieces on your two home rows. Click a piece then a square, or drag. Positions become public;
-          ranks are encrypted before they leave your browser.
-        </p>
-        <div className="setup__rows">
-          {squares.map((sq) => {
-            const r = layout.get(sq);
-            const selected = pick?.kind === "square" && pick.sq === sq;
-            return (
-              <button
-                key={sq}
-                className={`sq sq--light ${selected ? "sq--selected" : ""}`}
-                onClick={() => onSquare(sq)}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={drop(sq)}
-                aria-label={`${squareName(sq)} ${r !== undefined ? PIECES[r].name : "empty"}`}
-              >
-                {r !== undefined && (
-                  <span className="piece piece--mine" draggable onDragStart={drag({ kind: "square", sq })}>
-                    {PIECES[r].short}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+    <div className="warroom">
+      <aside className="card card--left">
+        <div className="eyebrow">Opponent</div>
+        <div className="opponent">
+          <span className="avatar" aria-hidden />
+          <div>
+            <div className="opponent__addr">{short(opp)}</div>
+            <div className="opponent__sub">{game.committed[1 - me] ? "army committed · encrypted" : "deploying…"}</div>
+          </div>
         </div>
-        <div className="tray">
-          {tray.length === 0 ? (
-            <span className="muted">All pieces placed.</span>
-          ) : (
-            tray.map((r, i) => (
-              <button
-                key={`${r}-${i}`}
-                className={`piece piece--mine piece--tray ${pick?.kind === "tray" && pick.rank === r ? "piece--picked" : ""}`}
-                draggable
-                onDragStart={drag({ kind: "tray", rank: r })}
-                onClick={() => setPick({ kind: "tray", rank: r })}
-                title={PIECES[r].blurb}
-              >
-                {PIECES[r].short}
-              </button>
-            ))
-          )}
-        </div>
-        <div className="row">
-          <button className="btn" onClick={() => setLayout(defaultLayout(me))}>
-            Default
-          </button>
-          <button className="btn" onClick={() => setLayout(randomLayout(me))}>
-            Shuffle
-          </button>
-          <button className="btn" onClick={() => setLayout(new Map())}>
-            Clear
-          </button>
-          <button
-            className="btn btn--primary"
-            onClick={commit}
-            disabled={layout.size !== 10 || !!phase || !!pending || !client}
-          >
-            {phase ?? "Encrypt & commit"}
-          </button>
-        </div>
-        {(encError || error) && <p className="notice notice--error">{encError ?? error}</p>}
-      </div>
-      <aside className="panel legend">
-        <h3>Your pieces</h3>
-        <ul>
-          {[0, 1, 2, 3, 6, 9, 10, 11].map((r) => (
-            <li key={r}>
-              <span className="piece piece--mine piece--tiny">{PIECES[r].short}</span>
-              <b>{PIECES[r].name}</b> ×{ARMY.filter((x) => x === r).length}: {PIECES[r].blurb}
-            </li>
-          ))}
-        </ul>
+        <hr />
+        <div className="eyebrow">Your pieces</div>
+        {committed ? (
+          <p className="muted small">Committed. Your ranks are on-chain as ciphertexts.</p>
+        ) : (
+          <>
+            <div className="tray">
+              {tray.length === 0 ? (
+                <span className="muted small">All 10 pieces placed.</span>
+              ) : (
+                tray.map((r, i) => (
+                  <button
+                    key={`${r}-${i}`}
+                    className={`tray__piece ${pick?.kind === "tray" && pick.rank === r ? "tray__piece--picked" : ""}`}
+                    draggable
+                    onDragStart={drag({ kind: "tray", rank: r })}
+                    onClick={() => setPick({ kind: "tray", rank: r })}
+                    title={`${PIECES[r].name}: ${PIECES[r].blurb}`}
+                    aria-label={`Tray ${PIECES[r].name}`}
+                  >
+                    <Tile rank={r} mine />
+                  </button>
+                ))
+              )}
+            </div>
+            <ul className="legend">
+              {ROSTER.map((r) => (
+                <li key={r}>
+                  <b>
+                    {PIECES[r].name} ×{ARMY.filter((x) => x === r).length}
+                  </b>
+                  <span>{PIECES[r].blurb}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </aside>
-    </section>
+
+      <section className="center-col">
+        <Board
+          owners={owners}
+          me={me}
+          rankAt={(sq) => (home.has(sq) ? layout.get(sq) : undefined)}
+          selected={pick?.kind === "square" ? pick.sq : null}
+          onSquare={committed ? undefined : onSquare}
+          disabled={committed || !!busy}
+          active={committed ? new Set() : home}
+          label={(sq) => {
+            const r = home.has(sq) ? layout.get(sq) : undefined;
+            return `${squareName(sq)} ${r !== undefined ? PIECES[r].name : "empty"}`;
+          }}
+          onDrop={committed ? undefined : drop}
+          onDragStart={committed ? undefined : (sq) => drag({ kind: "square", sq })}
+        />
+        <p className="hint">
+          {committed
+            ? "Your army is committed."
+            : "Drag pieces onto your two home rows, or click a piece then a square. Positions are public; ranks are encrypted before they leave your browser."}
+        </p>
+      </section>
+
+      <aside className="card card--right">
+        <div className="eyebrow">{committed ? "Army committed" : "Deploy your army"}</div>
+        <div className={`timer ${left < 60 ? "timer--low" : ""}`}>{mmss(left)}</div>
+        <div className="bar">
+          <span style={{ width: `${Math.max(0, Math.min(1, left / Math.max(1, game.turnDuration))) * 100}%` }} />
+        </div>
+        <p className="tiny muted">Both players commit before the clock runs out.</p>
+        <hr />
+        {committed ? (
+          <Progress
+            label={
+              game.committed[1 - me]
+                ? "Checking both armies on encrypted data…"
+                : "Waiting for your opponent to deploy…"
+            }
+          />
+        ) : (
+          <>
+            <div className="btnrow">
+              <button className="btn" onClick={() => setLayout(randomLayout(me))} disabled={!!busy}>
+                🎲 Randomize
+              </button>
+              <button className="btn" onClick={() => setLayout(defaultLayout(me))} disabled={!!busy}>
+                Default
+              </button>
+              <button className="btn" onClick={() => setLayout(new Map())} disabled={!!busy}>
+                Clear
+              </button>
+            </div>
+            <div className="howto">
+              <b>What happens on commit</b>
+              <ol>
+                <li>Your 10 ranks are encrypted in this browser</li>
+                <li>The contract checks the army is valid without decrypting it</li>
+                <li>Only “valid / invalid” is ever revealed</li>
+              </ol>
+            </div>
+            {busy && <Progress label={busy} />}
+            <button
+              className="btn btn--brass btn--block"
+              onClick={commit}
+              disabled={layout.size !== 10 || !!busy || !client}
+            >
+              Encrypt & commit 🔒
+            </button>
+          </>
+        )}
+        {(encError || error) && <p className="tiny error">{encError ?? error}</p>}
+      </aside>
+    </div>
   );
 }

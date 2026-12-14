@@ -7,16 +7,22 @@ const shot = async (page: Page, name: string) => {
 
 async function connect(page: Page, wallet: string) {
   await page.goto("/");
-  await page.getByRole("button", { name: "Connect Wallet" }).click();
+  await shot(page, `0-landing-${wallet.replace(/ /g, "")}`);
+  await page.getByRole("button", { name: "Connect Wallet" }).first().click();
   await page.getByText(wallet, { exact: true }).click();
   await expect(page.getByRole("button", { name: "Create game" })).toBeVisible();
 }
 
 /** Click one of your pieces, then a target square (board aria-labels start with the square name). */
-async function move(page: Page, from: string, to: string) {
-  await expect(page.getByText("Your move.")).toBeVisible();
+async function move(page: Page, from: string, to: string, attack = false, shotName?: string) {
+  await expect(page.getByText("Your move: pick one of your pieces.")).toBeVisible();
   await page.getByRole("button", { name: new RegExp(`^${from} your`) }).click();
   await page.getByRole("button", { name: new RegExp(`^${to}( enemy piece)?$`) }).click();
+  if (attack) {
+    await expect(page.getByText("⚔ ATTACK")).toBeVisible();
+    if (shotName) await shot(page, shotName);
+    await page.getByRole("button", { name: "Confirm attack ⚔" }).click();
+  }
 }
 
 test("two local accounts play a full game", async ({ browser }) => {
@@ -26,10 +32,12 @@ test("two local accounts play a full game", async ({ browser }) => {
   // Lobby
   await connect(a, "Local player 1");
   await connect(b, "Local player 2");
+  await shot(b, "0-lobby");
   await a.getByRole("button", { name: "Create game" }).click();
   await expect(a).toHaveURL(/#\/game\/\d+/);
   const id = a.url().match(/game\/(\d+)/)![1];
   await expect(a.getByText("Challenge issued")).toBeVisible();
+  await shot(a, "1-waiting");
   await b.getByPlaceholder("Game #").fill(id);
   await b.getByRole("button", { name: "Join", exact: true }).click();
 
@@ -47,16 +55,17 @@ test("two local accounts play a full game", async ({ browser }) => {
   await expect(a.getByRole("button", { name: /^e2 your General/ })).toBeVisible();
   await expect(a.getByRole("button", { name: /^e7 enemy piece/ })).toBeVisible();
 
-  await shot(a, "2-board");
   await move(a, "e2", "e3"); // quiet move
   await move(b, "e7", "e6"); // quiet move
-  await move(a, "g2", "g7"); // Scout charges B's Scout: both fall
-  await expect(a.getByText(/Battle at g7: .*Both pieces fell/)).toBeVisible();
-  await shot(a, "3-fight");
+  await expect(a.getByText("e7 → e6 · quiet move")).toBeVisible(); // the battle log shows quiet moves
+  await move(a, "g2", "g7", true, "2-board-attack"); // Scout charges B's Scout: both fall
+  await expect(a.getByText("Both pieces fell")).toBeVisible(); // the fight overlay
+  await shot(a, "3-fight-overlay");
+  await expect(a.getByText("Both fell · equal ranks")).toBeVisible(); // the battle log
   await expect(b.getByRole("button", { name: /^g7$/ })).toBeVisible(); // g7 is now empty for B too
 
   await move(b, "e6", "e5"); // quiet move
-  await move(a, "h2", "h7"); // Scout runs the h-file into the exposed Flag
+  await move(a, "h2", "h7", true); // Scout runs the h-file into the exposed Flag
 
   // Flag captured -> settlement checks both cheat flags -> final result.
   await expect(a.getByRole("heading", { name: "Victory" })).toBeVisible();
