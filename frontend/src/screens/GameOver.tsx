@@ -1,12 +1,13 @@
 import type { GameView } from "../game/hooks";
 import { Outcome } from "../game/rules";
-
-const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+import { short } from "../components/Board";
 
 export function GameOver({ game, me }: { game: GameView; me: 0 | 1 | null }) {
   const won = !game.draw && me === game.winner;
+  const lost = !game.draw && me !== null && !won;
   const lastFight = game.fights[game.fights.length - 1];
   const flipped = !game.draw && game.provisionalWinner !== game.winner;
+  const fights = game.log.filter((e) => e.attack).length;
 
   const title = game.draw ? "Draw" : me === null ? `Player ${game.winner + 1} wins` : won ? "Victory" : "Defeat";
   const reason = game.draw
@@ -19,23 +20,38 @@ export function GameOver({ game, me }: { game: GameView; me: 0 | 1 | null }) {
           ? "An illegal attack forfeited the game."
           : "Resignation, timeout or forfeit.";
 
-  const text = won
-    ? "I just won a game of Hidden Ranks: a hidden-rank war game where even the blockchain can't see your army. Fights run on encrypted ranks with @zama_fhe FHEVM."
-    : "Just played Hidden Ranks: a hidden-rank war game where even the blockchain can't see your army. Fights run on encrypted ranks with @zama_fhe FHEVM.";
+  const text = `${won ? "I just won" : "Just played"} a game of Hidden Ranks ⚔ a hidden-rank war game where even the blockchain can't see your army. Every rank is encrypted with @zama FHE; fights reveal only who won. #ZamaDeveloperProgram`;
   const share = `https://x.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(window.location.origin)}`;
 
   return (
-    <section className="panel center gameover">
-      <h2 className={won ? "gold" : ""}>{title}</h2>
+    <section className={`card gameover ${won ? "gameover--won" : lost ? "gameover--lost" : ""}`}>
+      <div className="gameover__swords" aria-hidden>
+        {won ? "🏆" : "⚔"}
+      </div>
+      <h2 className="gameover__title">{title}</h2>
+      <p className="gameover__reason">{reason}</p>
+      <div className="stats">
+        <div>
+          <b>{game.moveCount}</b>
+          <span>moves</span>
+        </div>
+        <div>
+          <b>{fights}</b>
+          <span>battles</span>
+        </div>
+        <div>
+          <b>0</b>
+          <span>ranks revealed</span>
+        </div>
+      </div>
       {!game.draw && (
-        <p>
-          Winner: <code>{short(game.players[game.winner])}</code>
+        <p className="muted small">
+          Winner: <code>{short(game.players[game.winner])}</code> · settled after both cheat flags were checked with a
+          KMS proof
         </p>
       )}
-      <p className="muted">{reason}</p>
-      <p className="muted">No rank was ever revealed, not even now.</p>
-      <div className="row center">
-        <a className="btn btn--primary" href={share} target="_blank" rel="noreferrer">
+      <div className="btnrow center">
+        <a className="btn btn--brass" href={share} target="_blank" rel="noreferrer">
           Share on X
         </a>
         <a className="btn" href="#/">

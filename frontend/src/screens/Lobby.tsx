@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useQuery } from "@tanstack/react-query";
 import { useAccount, usePublicClient } from "wagmi";
 import { parseEventLogs, type Address } from "viem";
@@ -7,6 +8,7 @@ import { GAME_ADDRESS, POLL_MS } from "../network";
 import { useTx } from "../game/hooks";
 import { Status } from "../game/rules";
 import { goToGame } from "../App";
+import { short } from "../components/Board";
 
 const DURATIONS = [
   { label: "2 min", s: 120 },
@@ -15,7 +17,6 @@ const DURATIONS = [
   { label: "30 min", s: 1800 },
 ];
 
-const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 const ZERO = "0x0000000000000000000000000000000000000000";
 
 interface GameRow {
@@ -47,7 +48,7 @@ function useRecentGames() {
 
 export function Lobby() {
   const { address, isConnected } = useAccount();
-  const { send, pending, error } = useTx();
+  const { send, pending, stage, error } = useTx();
   const [duration, setDuration] = useState(600);
   const [joinId, setJoinId] = useState("");
   const games = useRecentGames();
@@ -67,41 +68,78 @@ export function Lobby() {
   const open = rows.filter((g) => g.status === Status.WaitingForOpponent && g.players[0].toLowerCase() !== me);
   const mine = rows.filter((g) => g.players.some((p) => p.toLowerCase() === me));
 
+  const statusText = (g: GameRow) =>
+    g.players[1] === ZERO
+      ? "waiting for opponent"
+      : g.status === Status.Finished
+        ? "finished"
+        : Status[g.status]
+            .replace(/([A-Z])/g, " $1")
+            .trim()
+            .toLowerCase();
+
   return (
     <div className="lobby">
       <section className="hero">
+        <div className="eyebrow">Confidential gaming on Zama FHEVM</div>
         <h1>A hidden-rank war game where even the blockchain can't see your army.</h1>
-        <p className="muted">
-          Inspired by classic hidden-rank war games. Every rank is encrypted in your browser with Zama FHE. Fights are
-          resolved on ciphertexts: the chain learns who won, never what fought.
+        <p>
+          Inspired by classic hidden-rank war games. Your ranks are encrypted in your browser. Fights are resolved on
+          ciphertexts, so the chain learns who won, never what fought.
         </p>
+        <ul className="pillars">
+          <li>
+            <b>🔒 Encrypted ranks</b>
+            <span>Only you can decrypt your pieces</span>
+          </li>
+          <li>
+            <b>⚔ Blind fights</b>
+            <span>Only the outcome is revealed, with a KMS proof</span>
+          </li>
+          <li>
+            <b>⚖ No cheating</b>
+            <span>Illegal moves are caught at settlement</span>
+          </li>
+        </ul>
       </section>
 
       {!isConnected ? (
-        <p className="notice">Connect a wallet to create or join a game.</p>
+        <section className="card card--narrow center">
+          <h2 className="title">Take command</h2>
+          <p className="muted">Connect a wallet to create or join a game.</p>
+          <div className="center">
+            <ConnectButton />
+          </div>
+        </section>
       ) : (
         <div className="lobby__grid">
-          <section className="panel">
-            <h2>Raise an army</h2>
-            <label className="field">
-              Turn clock
-              <select value={duration} onChange={(e) => setDuration(Number(e.target.value))}>
-                {DURATIONS.map((d) => (
-                  <option key={d.s} value={d.s}>
-                    {d.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button className="btn btn--primary" onClick={create} disabled={!!pending}>
-              {pending === "createGame" ? "Creating…" : "Create game"}
+          <section className="card">
+            <div className="eyebrow">New game</div>
+            <h2 className="title">Raise an army</h2>
+            <p className="muted small">Pick a turn clock. Miss it and your opponent can claim the win.</p>
+            <div className="chips" role="radiogroup" aria-label="Turn clock">
+              {DURATIONS.map((d) => (
+                <button
+                  key={d.s}
+                  role="radio"
+                  aria-checked={duration === d.s}
+                  className={`chip ${duration === d.s ? "chip--on" : ""}`}
+                  onClick={() => setDuration(d.s)}
+                >
+                  {d.label}
+                </button>
+              ))}
+            </div>
+            <button className="btn btn--brass btn--block" onClick={create} disabled={!!pending}>
+              {pending === "createGame" ? (stage ?? "Creating…") : "Create game"}
             </button>
           </section>
 
-          <section className="panel">
-            <h2>Answer a challenge</h2>
+          <section className="card">
+            <div className="eyebrow">Join</div>
+            <h2 className="title">Answer a challenge</h2>
             <form
-              className="row"
+              className="joinrow"
               onSubmit={(e) => {
                 e.preventDefault();
                 if (/^\d+$/.test(joinId)) join(BigInt(joinId));
@@ -114,16 +152,17 @@ export function Lobby() {
                 value={joinId}
                 onChange={(e) => setJoinId(e.target.value.trim())}
               />
-              <button className="btn" disabled={!!pending || !joinId}>
-                {pending === "joinGame" ? "Joining…" : "Join"}
+              <button className="btn btn--brass" disabled={!!pending || !joinId}>
+                {pending === "joinGame" ? (stage ?? "Joining…") : "Join"}
               </button>
             </form>
-            {open.length > 0 && (
-              <ul className="list">
+            <div className="eyebrow eyebrow--sub">Open challenges</div>
+            {open.length > 0 ? (
+              <ul className="gamelist">
                 {open.map((g) => (
                   <li key={g.id.toString()}>
                     <span>
-                      Game #{g.id.toString()} by {short(g.players[0])}
+                      <b>#{g.id.toString()}</b> by {short(g.players[0])}
                     </span>
                     <button className="btn btn--small" onClick={() => join(g.id)} disabled={!!pending}>
                       Join
@@ -131,20 +170,20 @@ export function Lobby() {
                   </li>
                 ))}
               </ul>
+            ) : (
+              <p className="muted small">No open games right now. Create one and share the link.</p>
             )}
           </section>
 
-          {mine.length > 0 && (
-            <section className="panel">
-              <h2>Your campaigns</h2>
-              <ul className="list">
+          <section className="card">
+            <div className="eyebrow">Your games</div>
+            <h2 className="title">Campaigns</h2>
+            {mine.length > 0 ? (
+              <ul className="gamelist">
                 {mine.map((g) => (
                   <li key={g.id.toString()}>
                     <span>
-                      Game #{g.id.toString()} ·{" "}
-                      {g.players[1] === ZERO
-                        ? "waiting for opponent"
-                        : Status[g.status].replace(/([A-Z])/g, " $1").trim()}
+                      <b>#{g.id.toString()}</b> · {statusText(g)}
                     </span>
                     <button className="btn btn--small" onClick={() => goToGame(g.id)}>
                       Open
@@ -152,8 +191,10 @@ export function Lobby() {
                   </li>
                 ))}
               </ul>
-            </section>
-          )}
+            ) : (
+              <p className="muted small">Games you create or join show up here.</p>
+            )}
+          </section>
         </div>
       )}
       {error && <p className="notice notice--error">{error}</p>}
