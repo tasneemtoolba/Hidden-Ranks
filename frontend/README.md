@@ -27,8 +27,7 @@ npm run e2e:local        # Playwright: two players play a full game in the brows
 ## Sepolia
 
 ```bash
-cp .env.example .env     # set VITE_HIDDEN_RANKS_ADDRESS (and optionally VITE_SEPOLIA_RPC_URL)
-npm run dev
+npm run dev              # uses the Sepolia deployment; .env (see .env.example) can override it
 ```
 
 All reads go through `VITE_SEPOLIA_RPC_URL`, never the wallet's provider.

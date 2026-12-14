@@ -3,7 +3,7 @@ import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { Lobby } from "./screens/Lobby";
 import { GameScreen } from "./screens/GameScreen";
 import { useFhe } from "./fhe/FheProvider";
-import { GAME_ADDRESS, IS_LOCAL } from "./network";
+import { IS_LOCAL } from "./network";
 
 function useHashRoute() {
   const [hash, setHash] = useState(window.location.hash);
@@ -66,9 +66,6 @@ export default function App() {
           <WalletPill gameId={gameId} />
         </div>
       </header>
-      {!GAME_ADDRESS && (
-        <p className="notice notice--error">No contract address configured (VITE_HIDDEN_RANKS_ADDRESS).</p>
-      )}
       {error && <p className="notice notice--error">{error}</p>}
       <main>{gameId === null ? <Lobby /> : <GameScreen id={gameId} />}</main>
       <footer className="footer">

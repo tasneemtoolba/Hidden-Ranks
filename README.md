@@ -4,7 +4,8 @@
 with Zama FHEVM, fights computed on ciphertexts, played fully on-chain on Sepolia.
 
 **▶ Play: [hidden-ranks.vercel.app](https://hidden-ranks.vercel.app)** · Contract on Sepolia:
-[`CONTRACT_ADDRESS`](https://sepolia.etherscan.io/address/CONTRACT_ADDRESS#code) · Video: _VIDEO_LINK_
+[`0x274A07D51f8fee6762e0D17f0bc04A19a83c1557`](https://sepolia.etherscan.io/address/0x274A07D51f8fee6762e0D17f0bc04A19a83c1557)
+· Video: _VIDEO_LINK_
 
 ![The war room: your pieces show their rank, the enemy's are "?", and a Scout is about to attack](docs/screenshots/battle.png)
 
@@ -23,13 +24,13 @@ npm install && npm run node:local                     # terminal 1: FHEVM mock n
 cd frontend && npm install && npm run dev:local       # terminal 2: open http://localhost:5173 in two tabs
 ```
 
-|                   |                                                                                                              |
-| ----------------- | ------------------------------------------------------------------------------------------------------------ |
-| Network           | Sepolia (chain id 11155111), contract verified on Sourcify                                                   |
-| Contract source   | [`contracts/HiddenRanks.sol`](contracts/HiddenRanks.sol)                                                     |
-| Tests             | 56 contract tests (98% statements, 97% branches) + 19 frontend unit tests + a Playwright game in the browser |
-| Gas and HCU table | [`docs/benchmarks.md`](docs/benchmarks.md)                                                                   |
-| Deployment record | [`deployments/sepolia/`](deployments/sepolia/)                                                               |
+|                   |                                                                                                                                    |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Network           | Sepolia (chain id 11155111), [verified on Sourcify](https://repo.sourcify.dev/11155111/0x274A07D51f8fee6762e0D17f0bc04A19a83c1557) |
+| Contract source   | [`contracts/HiddenRanks.sol`](contracts/HiddenRanks.sol)                                                                           |
+| Tests             | 56 contract tests (98% statements, 97% branches) + 19 frontend unit tests + a Playwright game in the browser                       |
+| Gas and HCU table | [`docs/benchmarks.md`](docs/benchmarks.md)                                                                                         |
+| Deployment record | [`deployments/sepolia/`](deployments/sepolia/)                                                                                     |
 
 | Setup                                                             | Fight                                                                          | Game over                                       |
 | ----------------------------------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------- |
@@ -236,10 +237,11 @@ npm run e2e:local        # Playwright: full game, two players
 **Sepolia:**
 
 ```bash
-cp .env.example .env     # MNEMONIC with Sepolia ETH; never commit it
-npx hardhat deploy --network sepolia
-cd frontend && cp .env.example .env   # VITE_HIDDEN_RANKS_ADDRESS=<deployed address>
-npm run dev
+cp .env.example .env     # PRIVATE_KEY with Sepolia ETH (+ optional PRIVATE_KEY_2); never commit it
+npm run deploy:sepolia   # writes deployments/sepolia/
+npm run verify:sepolia   # Sourcify
+npm run smoke:sepolia    # optional: one scripted game between the two keys
+cd frontend && npm run dev   # the frontend defaults to the deployed address
 ```
 
 ---

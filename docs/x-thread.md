@@ -1,7 +1,6 @@
 # X thread
 
 Seven posts. Each one is in a text block so it can be copied as is, line breaks included. Post 1 carries the video.
-Replace `CONTRACT_ADDRESS` in post 6 before posting.
 
 **1/7** (attach the 3-minute video) · 262 characters
 
@@ -58,7 +57,7 @@ Under the hood:
 • army checked without decryption (packed encrypted histogram)
 • attack ≈ 460k gas, under 5% of the per-tx FHE compute limit
 • 56 contract tests + a browser test that plays a full game
-• live on Sepolia: CONTRACT_ADDRESS
+• live on Sepolia: 0x274A07D51f8fee6762e0D17f0bc04A19a83c1557
 ```
 
 **7/7** · 221 characters
