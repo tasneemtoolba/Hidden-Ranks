@@ -38,7 +38,7 @@ The whole fight is a chain of FHE.select calls with no branching on secrets: Spy
 The winner moves on with its own ciphertext, so ranks stay secret even after the fight.
 ```
 
-**5/7** (attach docs/screenshots/fight.png) · 259 characters
+**5/7** (attach docs/screenshots/fight-attacker.png) · 259 characters
 
 ```text
 Fair play without seeing the pieces:

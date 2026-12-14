@@ -1,0 +1,402 @@
+{
+  "date": "2026-12-14T21:52:00.584Z",
+  "url": "https://hidden-ranks.vercel.app",
+  "gameId": "7",
+  "totalSeconds": 461,
+  "steps": [
+    {
+      "player": "Player 1",
+      "step": "create game",
+      "seconds": 14.5
+    },
+    {
+      "player": "Player 2",
+      "step": "join game #7",
+      "seconds": 10.6
+    },
+    {
+      "player": "Player 2",
+      "step": "swap the a7 Bomb with the h7 Scout",
+      "seconds": 0.9
+    },
+    {
+      "player": "Player 1",
+      "step": "encrypt & commit army",
+      "seconds": 27.2
+    },
+    {
+      "player": "Player 2",
+      "step": "encrypt & commit army",
+      "seconds": 37.5
+    },
+    {
+      "player": "Player 2",
+      "step": "reveal my army (user decryption)",
+      "seconds": 5.9
+    },
+    {
+      "player": "Player 1",
+      "step": "reveal my army (user decryption)",
+      "seconds": 5.9
+    },
+    {
+      "player": "both",
+      "step": "setup check + coin flip decrypted",
+      "seconds": 12.8
+    },
+    {
+      "player": "Player 2",
+      "step": "quiet: Captain f7-f6",
+      "seconds": 9.6
+    },
+    {
+      "player": "Player 1",
+      "step": "fight: Scout h2 charges h7 — hits a Bomb 💣",
+      "seconds": 23.5
+    },
+    {
+      "player": "Player 2",
+      "step": "quiet: Marshal b7-b6",
+      "seconds": 22.4
+    },
+    {
+      "player": "Player 1",
+      "step": "quiet: General e2-e3",
+      "seconds": 9.4
+    },
+    {
+      "player": "Player 2",
+      "step": "quiet: Marshal b6-c6",
+      "seconds": 9.5
+    },
+    {
+      "player": "Player 1",
+      "step": "quiet: Marshal b2-b3",
+      "seconds": 13.5
+    },
+    {
+      "player": "Player 2",
+      "step": "quiet: Marshal c6-d6",
+      "seconds": 9.5
+    },
+    {
+      "player": "Player 1",
+      "step": "quiet: Marshal b3-b4",
+      "seconds": 9.4
+    },
+    {
+      "player": "Player 2",
+      "step": "quiet: Marshal d6-d5",
+      "seconds": 9.6
+    },
+    {
+      "player": "Player 1",
+      "step": "quiet: Marshal b4-b5",
+      "seconds": 13.5
+    },
+    {
+      "player": "Player 2",
+      "step": "quiet: Marshal d5-d4",
+      "seconds": 9.4
+    },
+    {
+      "player": "Player 1",
+      "step": "quiet: Marshal b5-b6",
+      "seconds": 21.5
+    },
+    {
+      "player": "Player 2",
+      "step": "quiet: Marshal d4-d3 (next to the Spy)",
+      "seconds": 10.6
+    },
+    {
+      "player": "Player 1",
+      "step": "fight: Spy d2 attacks the Marshal on d3",
+      "seconds": 22
+    },
+    {
+      "player": "Player 2",
+      "step": "quiet: Scout g7-g6",
+      "seconds": 11.5
+    },
+    {
+      "player": "Player 1",
+      "step": "quiet: Marshal b6-b7",
+      "seconds": 11.4
+    },
+    {
+      "player": "Player 2",
+      "step": "quiet: Scout g6-g5",
+      "seconds": 11.5
+    },
+    {
+      "player": "Player 1",
+      "step": "fight: Marshal b7 attacks a7",
+      "seconds": 20.4
+    },
+    {
+      "player": "Player 2",
+      "step": "quiet: Scout g5-g4",
+      "seconds": 23.5
+    },
+    {
+      "player": "Player 1",
+      "step": "capture the Flag on a8 + settlement",
+      "seconds": 32.4
+    }
+  ],
+  "txs": [
+    {
+      "player": "Player 1",
+      "step": "create game",
+      "fn": "createGame",
+      "hash": "0x6eca025eda6bc4a71c8b2ac4e0626672ea15ced713f07ed80d450144157d34f8",
+      "gas": "360359"
+    },
+    {
+      "player": "Player 2",
+      "step": "join game #7",
+      "fn": "joinGame",
+      "hash": "0x0697396d585fb66dbd85a226a4fcb0a47e0410bfbcb33fae4e0bd83b986c4cb9",
+      "gas": "931383"
+    },
+    {
+      "player": "Player 1",
+      "step": "encrypt & commit army",
+      "fn": "commitSetup",
+      "hash": "0x56c04b7f1556a8b34562cd270f2cd215c9024969075d50dbf208aab517515274",
+      "gas": "5406483"
+    },
+    {
+      "player": "Player 2",
+      "step": "encrypt & commit army",
+      "fn": "commitSetup",
+      "hash": "0xe98ed0f33373a872a34af1b2ac0a947991476f71f8a14cff2b92ec52010523af",
+      "gas": "5679948"
+    },
+    {
+      "player": "Player 2",
+      "step": "reveal my army (user decryption)",
+      "fn": "resolveSetup",
+      "hash": "0x4708119212cffd3b91f87fb8d10c76abc702cb4a5314f36c5e044a62bec51250",
+      "gas": "393063"
+    },
+    {
+      "player": "Player 1",
+      "step": "reveal my army (user decryption)",
+      "fn": "resolveSetup",
+      "hash": "0x1f67a1a018843ef5439cf1e7b453df8b08a6d27aefc7c19863f810cea2cd2b9b",
+      "gas": "64408"
+    },
+    {
+      "player": "Player 2",
+      "step": "quiet: Captain f7-f6",
+      "fn": "move",
+      "hash": "0x835e8a4b181b74cba58cbfd880c6235033cff6a381b473035dcc910e989620ef",
+      "gas": "530924"
+    },
+    {
+      "player": "Player 1",
+      "step": "fight: Scout h2 charges h7 — hits a Bomb 💣",
+      "fn": "move",
+      "hash": "0xc8ccce344a6ffd6b35616dda2a9910b24125b666a3d5aa6c36782fdc69e4d2bc",
+      "gas": "1027184"
+    },
+    {
+      "player": "Player 1",
+      "step": "fight: Scout h2 charges h7 — hits a Bomb 💣",
+      "fn": "resolve",
+      "hash": "0x8522d26de1c0f8d7762531d863caf574c9f13b9584b0a3f890ab30986bb9bfd3",
+      "gas": "400250"
+    },
+    {
+      "player": "Player 2",
+      "step": "quiet: Captain f7-f6",
+      "fn": "resolve",
+      "hash": "0x01693b40fa0314ff84659f1d49599782776bc601b320e19663a382750601621c",
+      "gas": "60312"
+    },
+    {
+      "player": "Player 2",
+      "step": "quiet: Marshal b7-b6",
+      "fn": "move",
+      "hash": "0xb94a0aca25686adc7ecff2cdad2ccd352e457e843a45bd0c32f32b9b9e2c9ce9",
+      "gas": "530924"
+    },
+    {
+      "player": "Player 1",
+      "step": "quiet: General e2-e3",
+      "fn": "move",
+      "hash": "0x0b10c31ee00b0d4524f5e049c09b16e87f0890241ea7f83f1ba67f6857b7489c",
+      "gas": "528741"
+    },
+    {
+      "player": "Player 2",
+      "step": "quiet: Marshal b6-c6",
+      "fn": "move",
+      "hash": "0x8e13ae9097d68125c55ed411d018d2ae4af767cfc83632b0f66a77ec535a48a2",
+      "gas": "530915"
+    },
+    {
+      "player": "Player 1",
+      "step": "quiet: Marshal b2-b3",
+      "fn": "move",
+      "hash": "0xc69e0359d96ac84f34026da3e4aaa4a28ad6649df039bf109b2b78213f4419e1",
+      "gas": "528741"
+    },
+    {
+      "player": "Player 2",
+      "step": "quiet: Marshal c6-d6",
+      "fn": "move",
+      "hash": "0x8e1d6e623e39e30644b2cdc676a8f6911d77f5c2290aadff1a94accd98363398",
+      "gas": "530915"
+    },
+    {
+      "player": "Player 1",
+      "step": "quiet: Marshal b3-b4",
+      "fn": "move",
+      "hash": "0x3ed25c068ab8cc2f4197168b105bc44f17e8808ed96d1f851c109a7dbdabd97f",
+      "gas": "528737"
+    },
+    {
+      "player": "Player 2",
+      "step": "quiet: Marshal d6-d5",
+      "fn": "move",
+      "hash": "0xb8dba050cf9f7542bc7c6182f142611b1367e6d7cea16f4c5b9b4684238f043c",
+      "gas": "530928"
+    },
+    {
+      "player": "Player 1",
+      "step": "quiet: Marshal b4-b5",
+      "fn": "move",
+      "hash": "0x1aecae207e05ea03469729c2e367e0633713862f61243c516b911fa6af5fd08c",
+      "gas": "540741"
+    },
+    {
+      "player": "Player 2",
+      "step": "quiet: Marshal d5-d4",
+      "fn": "move",
+      "hash": "0x9b6d2251c40d6110deff74d0f171ae7a408abbadc078c920e18b27469831f09e",
+      "gas": "542928"
+    },
+    {
+      "player": "Player 1",
+      "step": "quiet: Marshal b5-b6",
+      "fn": "move",
+      "hash": "0x007c7335cb5282c822911a7728e3fe35047ad41cb846f6efb24d1599392fbcee",
+      "gas": "528741"
+    },
+    {
+      "player": "Player 2",
+      "step": "quiet: Marshal d4-d3 (next to the Spy)",
+      "fn": "move",
+      "hash": "0x21cccc0204a61e190fea777713880fd5629293ed6664b78940400a0e61137a14",
+      "gas": "530924"
+    },
+    {
+      "player": "Player 1",
+      "step": "fight: Spy d2 attacks the Marshal on d3",
+      "fn": "move",
+      "hash": "0x5f3ebba9889ad15809ec02ff96f40a3908a207eeccd34b9e92192d1613c92327",
+      "gas": "955227"
+    },
+    {
+      "player": "Player 1",
+      "step": "fight: Spy d2 attacks the Marshal on d3",
+      "fn": "resolve",
+      "hash": "0x29f31ad2992ab7481588f21d64f132bf7469d6b5fe8707e5f232197cf22ffa39",
+      "gas": "414153"
+    },
+    {
+      "player": "Player 2",
+      "step": "quiet: Marshal d4-d3 (next to the Spy)",
+      "fn": "resolve",
+      "hash": "0x9514fd83f7c5a75ac3d9b3f7d099a9a4473ace8fa56d8ddf04af02b467e7d62b",
+      "gas": "60312"
+    },
+    {
+      "player": "Player 2",
+      "step": "quiet: Scout g7-g6",
+      "fn": "move",
+      "hash": "0x284b66b1a734be5303605113370ceb9e966f38959dac3842fcf1ecfbfe684e23",
+      "gas": "530928"
+    },
+    {
+      "player": "Player 1",
+      "step": "quiet: Marshal b6-b7",
+      "fn": "move",
+      "hash": "0xa54e1869afa0b1943cff0115b9fa72159bc01fba1f6d0bc1dc06d8550b96b683",
+      "gas": "528741"
+    },
+    {
+      "player": "Player 2",
+      "step": "quiet: Scout g6-g5",
+      "fn": "move",
+      "hash": "0x11665a9473e7a6d8d645cd0a77c565cb35786eae604d061de14a7fd4a8a55930",
+      "gas": "530928"
+    },
+    {
+      "player": "Player 1",
+      "step": "fight: Marshal b7 attacks a7",
+      "fn": "move",
+      "hash": "0xc69d2e14b1ab6a85b1170032f9df47aeab643ab55b504c75176b66b05823aa1a",
+      "gas": "955169"
+    },
+    {
+      "player": "Player 1",
+      "step": "fight: Marshal b7 attacks a7",
+      "fn": "resolve",
+      "hash": "0xe2de5d478badf25fed8f4c21648b7db437b2b19fecf191ff17e32385db2e03d7",
+      "gas": "414189"
+    },
+    {
+      "player": "Player 2",
+      "step": "quiet: Scout g6-g5",
+      "fn": "resolve",
+      "hash": "0x93378b4ee17461abead226909f65e8071ca81b28d50638cf8a7b21c8e7701df3",
+      "gas": "60312"
+    },
+    {
+      "player": "Player 2",
+      "step": "quiet: Scout g5-g4",
+      "fn": "move",
+      "hash": "0x0baba5eb2954e1aae9bd4c6c5e0c04b97604596f9493073e9dba0663bcd80768",
+      "gas": "542928"
+    },
+    {
+      "player": "Player 1",
+      "step": "capture the Flag on a8 + settlement",
+      "fn": "move",
+      "hash": "0x500da6c60ca992b77ddbf1640f8488a7e62d2497cdd16269a225b1d77dacf6f3",
+      "gas": "955227"
+    },
+    {
+      "player": "Player 1",
+      "step": "capture the Flag on a8 + settlement",
+      "fn": "resolve",
+      "hash": "0xfbafe67e9a992b0ccd27dd4a28ca32cfda952491fd5fc4d33e55d4249f5c413c",
+      "gas": "410103"
+    },
+    {
+      "player": "Player 2",
+      "step": "quiet: Scout g5-g4",
+      "fn": "resolve",
+      "hash": "0x7b4bf1c52ede3b97385e967542ac24807c85eb461c2575f452d2114a25566a9e",
+      "gas": "60312"
+    },
+    {
+      "player": "Player 2",
+      "step": "quiet: Scout g5-g4",
+      "fn": "settle",
+      "hash": "0xbcfdc5e7a4d579055140f09577acb73a69211e21273901d82137e9631d004231",
+      "gas": "382079"
+    },
+    {
+      "player": "Player 1",
+      "step": "capture the Flag on a8 + settlement",
+      "fn": "settle",
+      "hash": "0x6f6c161a67bd2b6473d1928b576e2d07b90114d4ed8d8b2328c37b26befe478c",
+      "gas": "62360"
+    }
+  ]
+}
