@@ -583,6 +583,22 @@ button.pill {
   border-width: 3px;
 }
 
+.coin {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line-2);
+  font-size: 0.86rem;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.coin b {
+  color: var(--brass-hi);
+}
+
 .battlelog {
   list-style: none;
   padding: 0;

@@ -214,6 +214,20 @@ export function Battle({ game, me, ranks, working, now, marks }: Props) {
           </>
         )}
         {busy && <Progress label={busy} work={stage ? null : working} />}
+        {game.firstPlayer !== null && (
+          <div
+            className="coin"
+            title="FHE.randEbool() drawn at join, revealed with a KMS proof after both armies were committed"
+          >
+            <span aria-hidden>🎲</span>
+            <span>
+              First move decided by on-chain encrypted randomness:{" "}
+              <b>
+                {me === null ? `player ${game.firstPlayer + 1}` : game.firstPlayer === me ? "you" : "your opponent"}
+              </b>
+            </span>
+          </div>
+        )}
         <hr />
         <div className="eyebrow">Battle log</div>
         <ul className="battlelog">

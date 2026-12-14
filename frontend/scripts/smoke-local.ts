@@ -43,10 +43,13 @@ async function main() {
     await send(who, "commitSetup", [id, enc.handles, enc.inputProof, squares]);
   }
   const [v0, v1] = (await read("getArmyValidHandles", [id])) as [Hex, Hex];
+  const coin = (await read("getFirstMoveHandle", [id])) as Hex;
   const t0 = Date.now();
-  const pd = await fhe.publicDecrypt([v0, v1]);
-  console.log("army valid:", pd.clearValues, `(${Date.now() - t0} ms)`);
+  const pd = await fhe.publicDecrypt([...new Set([v0, v1]), coin]);
+  console.log("army valid + coin flip:", pd.clearValues, `(${Date.now() - t0} ms)`);
   await send(A, "resolveSetup", [id, pd.abiEncodedClearValues, pd.decryptionProof]);
+  const first = Number((await read("getGame", [id])).turn);
+  console.log("first move (encrypted coin flip): player", first);
 
   const handles = (await read("getRankHandles", [id])) as Hex[];
   user = A;
@@ -58,6 +61,7 @@ async function main() {
     console.log("A decrypting B's piece is refused:", (e as Error).message.slice(0, 60));
   }
 
+  if (first === 1) await send(B, "move", [id, 52, 44]); // B won the flip: a quiet opening move
   await send(A, "move", [id, 12, 20]); // quiet
   await send(B, "move", [id, 48, 8 + 8]); // scout runs 4 squares to row 2
   await send(A, "move", [id, 9, 17]); // marshal steps

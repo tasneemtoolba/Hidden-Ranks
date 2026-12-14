@@ -45,6 +45,8 @@ export interface GameView {
   rankHandles: Hex[];
   cheat: readonly [Hex, Hex];
   armyValid: readonly [Hex, Hex];
+  firstMove: Hex; // encrypted coin flip: true = player 0 moves first
+  firstPlayer: 0 | 1 | null; // from GameStarted, once the coin is revealed
   pendingOutcome: Hex;
   fights: FightEvent[];
   log: LogEntry[]; // oldest first
@@ -62,12 +64,13 @@ export function useGame(id: bigint | null) {
     queryFn: async (): Promise<GameView | null> => {
       const c = client!;
       const base = { address: GAME_ADDRESS, abi } as const;
-      const [g, owners, rankHandles, cheat, armyValid, pendingOutcome, head] = await Promise.all([
+      const [g, owners, rankHandles, cheat, armyValid, firstMove, pendingOutcome, head] = await Promise.all([
         c.readContract({ ...base, functionName: "getGame", args: [id!] }),
         c.readContract({ ...base, functionName: "getBoard", args: [id!] }),
         c.readContract({ ...base, functionName: "getRankHandles", args: [id!] }),
         c.readContract({ ...base, functionName: "getCheatHandles", args: [id!] }),
         c.readContract({ ...base, functionName: "getArmyValidHandles", args: [id!] }),
+        c.readContract({ ...base, functionName: "getFirstMoveHandle", args: [id!] }),
         c.readContract({ ...base, functionName: "getPendingOutcomeHandle", args: [id!] }),
         c.getBlockNumber({ cacheTime: 0 }), // viem caches the head; a stale one would hide the newest events
       ]);
@@ -77,10 +80,11 @@ export function useGame(id: bigint | null) {
         fromBlock: IS_LOCAL || head < LOG_WINDOW ? 0n : head - LOG_WINDOW,
         toBlock: "latest" as const,
       };
-      const [moved, started, resolved] = await Promise.all([
+      const [moved, started, resolved, gameStarted] = await Promise.all([
         c.getContractEvents({ ...base, ...range, eventName: "Moved" }),
         c.getContractEvents({ ...base, ...range, eventName: "FightStarted" }),
         c.getContractEvents({ ...base, ...range, eventName: "FightResolved" }),
+        c.getContractEvents({ ...base, ...range, eventName: "GameStarted" }),
       ]);
       const order = (l: { blockNumber: bigint; logIndex: number }) => Number(l.blockNumber) * 1e5 + l.logIndex;
       const attackTxs = new Set(started.map((l) => l.transactionHash));
@@ -123,6 +127,8 @@ export function useGame(id: bigint | null) {
         rankHandles: [...rankHandles],
         cheat,
         armyValid,
+        firstMove,
+        firstPlayer: gameStarted.length ? (Number(gameStarted[0].args.firstPlayer) as 0 | 1) : null,
         pendingOutcome,
         fights,
         log,
@@ -289,8 +295,8 @@ export function useAutomation(game: GameView | null | undefined, me: 0 | 1 | nul
     if (game.status === Status.SetupCheck) {
       task = {
         key: `setup:${game.armyValid.join()}`,
-        label: "Waiting for Zama to decrypt the army check…",
-        handles: unique(game.armyValid),
+        label: "Waiting for Zama to decrypt the army check and the coin flip…",
+        handles: [...unique(game.armyValid), lower(game.firstMove) as Hex], // the order resolveSetup expects
         submit: (c, p) => send("resolveSetup", [game.id, c, p], { quiet: true }),
       };
     } else if (game.status === Status.PendingFight) {

@@ -89,7 +89,7 @@
     "verify:sepolia": "hardhat verify --network sepolia",
     "export:abi": "node scripts/export-abi.mjs",
     "node:local": "hardhat node --port 8545",
-    "bench": "cross-env BENCH=1 hardhat test test/Benchmark.ts",
+    "bench": "cross-env BENCH=1 hardhat test test/Benchmark.ts && prettier --write docs/benchmarks.md",
     "smoke:sepolia": "tsx scripts/sepolia-smoke.mts"
   },
   "overrides": {

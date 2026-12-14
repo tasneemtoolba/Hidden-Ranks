@@ -237,6 +237,12 @@ export const hiddenRanksAbi = [
         name: "gameId",
         type: "uint256",
       },
+      {
+        indexed: false,
+        internalType: "uint8",
+        name: "firstPlayer",
+        type: "uint8",
+      },
     ],
     name: "GameStarted",
     type: "event",
@@ -366,6 +372,12 @@ export const hiddenRanksAbi = [
         indexed: false,
         internalType: "bytes32",
         name: "valid1",
+        type: "bytes32",
+      },
+      {
+        indexed: false,
+        internalType: "bytes32",
+        name: "creatorFirst",
         type: "bytes32",
       },
     ],
@@ -586,6 +598,25 @@ export const hiddenRanksAbi = [
         name: "",
         type: "bytes32",
       },
+      {
+        internalType: "bytes32",
+        name: "",
+        type: "bytes32",
+      },
+    ],
+    stateMutability: "view",
+    type: "function",
+  },
+  {
+    inputs: [
+      {
+        internalType: "uint256",
+        name: "gameId",
+        type: "uint256",
+      },
+    ],
+    name: "getFirstMoveHandle",
+    outputs: [
       {
         internalType: "bytes32",
         name: "",
