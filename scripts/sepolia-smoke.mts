@@ -188,8 +188,12 @@ async function main() {
   sdkB.dispose?.();
 }
 
-main().catch((e) => {
-  console.error(e);
-  if (issues.length) console.error("\nretried errors:\n" + issues.join("\n"));
-  process.exit(1);
-});
+// The relayer SDK keeps handles open, so exit explicitly either way.
+main().then(
+  () => process.exit(0),
+  (e) => {
+    console.error(e);
+    if (issues.length) console.error("\nretried errors:\n" + issues.join("\n"));
+    process.exit(1);
+  },
+);
