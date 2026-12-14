@@ -99,18 +99,30 @@ describe("HiddenRanks", function () {
     return { values: r.clearValues, cleartexts: r.abiEncodedClearValues, proof: r.decryptionProof };
   }
 
-  async function resolveSetup(id: bigint) {
+  /** Both army flags and the first-move coin, in the order resolveSetup expects. */
+  async function setupHandles(id: bigint) {
     const [v0, v1] = await game.getArmyValidHandles(id);
-    const { cleartexts, proof } = await publicProof([v0, v1]);
+    return [v0, v1, await game.getFirstMoveHandle(id)];
+  }
+
+  async function resolveSetup(id: bigint) {
+    const { cleartexts, proof } = await publicProof(await setupHandles(id));
     await game.resolveSetup(id, cleartexts, proof);
   }
 
+  /**
+   * A started game where player 0 (alice) won the coin flip, so scripted tests can open with her move.
+   * The first mover is random, so this replays setup until the encrypted coin says so.
+   */
   async function startGame(a: Army = armyA(), b: Army = armyB()): Promise<bigint> {
-    const id = await createAndJoin();
-    await commit(id, alice, a);
-    await commit(id, bob, b);
-    await resolveSetup(id);
-    return id;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const id = await createAndJoin();
+      await commit(id, alice, a);
+      await commit(id, bob, b);
+      await resolveSetup(id);
+      if (Number((await game.getGame(id)).turn) === 0) return id;
+    }
+    throw new Error("player 0 never won the coin flip");
   }
 
   /** Plays a move; if it starts a fight, publicly decrypts and resolves it. Returns the outcome or null. */
@@ -328,6 +340,61 @@ describe("HiddenRanks", function () {
         game,
         "NotCheated",
       );
+    });
+  });
+
+  // ───────────── first move: encrypted on-chain randomness ─────────────
+
+  describe("first move", function () {
+    it("is drawn with FHE.randEbool and revealed with the army check; both players can win it", async function () {
+      const seen = new Set<number>();
+      for (let i = 0; i < 12 && seen.size < 2; i++) {
+        const id = await createAndJoin();
+        await commit(id, alice, armyA());
+        await commit(id, bob, armyB());
+        const coinHandle = await game.getFirstMoveHandle(id);
+        await resolveSetup(id);
+        const { values } = await publicProof([coinHandle]);
+        const creatorFirst = Boolean(values[coinHandle as `0x${string}`]);
+        const g = await game.getGame(id);
+        expect(Number(g.turn)).to.eq(creatorFirst ? 0 : 1);
+        seen.add(Number(g.turn));
+      }
+      expect([...seen].sort()).to.deep.eq([0, 1]);
+    });
+
+    it("stays secret until both armies are committed", async function () {
+      const id = await createAndJoin();
+      const coinHandle = await game.getFirstMoveHandle(id);
+      await expect(fhevm.publicDecrypt([coinHandle])).to.be.rejected;
+      await commit(id, alice, armyA());
+      await expect(fhevm.publicDecrypt([coinHandle])).to.be.rejected;
+      await commit(id, bob, armyB());
+      expect((await fhevm.publicDecrypt([coinHandle])).clearValues).to.have.property(coinHandle);
+    });
+
+    it("the GameStarted event names the first player", async function () {
+      const id = await createAndJoin();
+      await commit(id, alice, armyA());
+      await commit(id, bob, armyB());
+      const { cleartexts, proof } = await publicProof(await setupHandles(id));
+      const tx = game.resolveSetup(id, cleartexts, proof);
+      const creatorFirst = ethers.AbiCoder.defaultAbiCoder().decode(["bool", "bool", "bool"], cleartexts)[2];
+      await expect(tx)
+        .to.emit(game, "GameStarted")
+        .withArgs(id, creatorFirst ? 0 : 1);
+    });
+
+    it("a forged coin is rejected", async function () {
+      const id = await createAndJoin();
+      await commit(id, alice, armyA());
+      await commit(id, bob, armyB());
+      const { cleartexts, proof } = await publicProof(await setupHandles(id));
+      const [v0, v1, coin] = ethers.AbiCoder.defaultAbiCoder().decode(["bool", "bool", "bool"], cleartexts);
+      const forged = ethers.AbiCoder.defaultAbiCoder().encode(["bool", "bool", "bool"], [v0, v1, !coin]);
+      await expect(game.resolveSetup(id, forged, proof)).to.be.reverted;
+      await game.resolveSetup(id, cleartexts, proof);
+      expect(await status(id)).to.eq(S.Active);
     });
   });
 
