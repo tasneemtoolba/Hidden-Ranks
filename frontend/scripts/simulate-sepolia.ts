@@ -9,7 +9,8 @@
  *
  * Env: SIM_URL (default https://hidden-ranks.vercel.app), PACE_MS (default 1500), HEADLESS=1,
  *      SIM_LOCAL=1 (dry run against `npm run dev:local` + the local node, with its built-in local wallets),
- *      SIM_CHECK=1 (only open both windows and connect the wallets: no transactions).
+ *      SIM_CHECK=1 (only open both windows and connect the wallets: no transactions),
+ *      SIM_SHOTS=<dir> (also save screenshots of the key moments).
  * Output: docs/demo/player1.webm, docs/demo/player2.webm and (Sepolia) docs/demo/sepolia-game.json: steps, txs, gas.
  */
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -19,6 +20,7 @@ import { hiddenRanksAbi } from "../src/contract/abi";
 
 const LOCAL = process.env.SIM_LOCAL === "1";
 const CHECK = process.env.SIM_CHECK === "1";
+const SHOTS = process.env.SIM_SHOTS; // a folder: screenshots of key moments (for the README)
 const URL = process.env.SIM_URL || (LOCAL ? "http://localhost:5173" : "https://hidden-ranks.vercel.app");
 const RPC = LOCAL
   ? "http://127.0.0.1:8545"
@@ -177,6 +179,28 @@ class Player {
     await this.pause();
   }
 
+  /** A narration banner at the bottom of the window (injected for the video; not part of the app). */
+  caption(text: string) {
+    return this.page.evaluate((t) => {
+      let el = document.getElementById("sim-caption");
+      if (!el) {
+        el = document.createElement("div");
+        el.id = "sim-caption";
+        el.style.cssText =
+          "position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:100;max-width:92%;" +
+          "padding:10px 18px;border-radius:14px;background:rgba(7,10,18,.92);border:1px solid #ffd60a;" +
+          "color:#e8ecf4;font:600 15px/1.4 Inter,system-ui,sans-serif;text-align:center;" +
+          "box-shadow:0 0 30px -8px #ffd60a;pointer-events:none";
+        document.body.append(el);
+      }
+      el.textContent = t;
+    }, text);
+  }
+
+  async shot(name: string) {
+    if (SHOTS) await this.page.screenshot({ path: `${SHOTS}/${name}-p${this.index + 1}.png` });
+  }
+
   yourMove() {
     return this.page.getByText("Your move: pick one of your pieces.");
   }
@@ -265,7 +289,11 @@ async function main() {
     await p2.connect();
     if (CHECK) return console.log("\nBoth wallets connected. Check only: no transactions sent.");
 
+    const say = (text: string) => Promise.all([p1.caption(text), p2.caption(text)]);
+
     // ── Lobby ──
+    await say("Two players, two wallets, one game on Sepolia. Player 1 creates it.");
+    await p1.shot("1-landing");
     let id = "";
     await p1.run(
       "create game",
@@ -289,6 +317,7 @@ async function main() {
 
     // ── Setup: player 1 keeps the default layout; player 2 moves a Bomb onto the h-file ──
     await expect(p1.page.getByText("Deploy your army")).toBeVisible({ timeout: WAIT });
+    await say("Setup: each player arranges 10 pieces. Player 2 hides a Bomb on h7. Only Player 2 knows.");
     await p2.run("swap the a7 Bomb with the h7 Scout", async () => {
       await p2.page.getByRole("button", { name: /^a7 Bomb/ }).click();
       await p2.pause(900);
@@ -302,6 +331,8 @@ async function main() {
           .getByText("Committed. Your ranks are on-chain as ciphertexts.")
           .or(p.page.getByText("Your army (only you see this)")),
       ).toBeVisible({ timeout: WAIT });
+    await p2.shot("2-setup");
+    await say("Each army is encrypted in the browser with Zama FHE and committed on-chain: 10 ciphertexts.");
     await p1.run(
       "encrypt & commit army",
       () => p1.page.getByRole("button", { name: "Encrypt & commit" }).click(),
@@ -327,6 +358,7 @@ async function main() {
             p.page.getByRole("button", { name: /your (General|Marshal|Miner|Spy|Scout|Captain)/ }).first(),
           ).toBeVisible({ timeout: WAIT }),
       );
+    await say("Zama decrypts only two facts: are both armies legal, and who moves first (an encrypted coin flip).");
     const t0 = Date.now();
     if (!LOCAL) await Promise.all([reveal(p1), reveal(p2)]);
     await expect(p1.page.getByText(/First move decided by on-chain encrypted randomness/)).toBeVisible({
@@ -348,29 +380,33 @@ async function main() {
     console.log(`\nCoin flip: ${first.name} moves first.\n`);
 
     // ── The game ──
-    // `then` = what the opponent must see before the step counts as done (fights include Zama's decryption).
-    const play = (p: Player, label: string, from: string, to: string, attack = false, then?: string | RegExp) =>
-      p.run(
+    // An attack is done once the attacker's fight scene shows the expected headline (after Zama's decryption).
+    const play = async (p: Player, label: string, from: string, to: string, headline?: string, shot?: string) => {
+      const other = p === p1 ? p2 : p1;
+      await p.run(
         label,
-        () => p.move(from, to, attack),
         async () => {
-          const other = p === p1 ? p2 : p1;
-          if (then) await expect(p.page.getByText(then).first()).toBeVisible({ timeout: WAIT });
-          await expect
-            .poll(
-              () =>
-                other
-                  .yourMove()
-                  .isVisible()
-                  .then((v) => v || p.page.getByRole("heading", { name: "Victory" }).isVisible()),
-              { timeout: WAIT },
-            )
-            .toBe(true);
+          await p.move(from, to, !!headline);
+          if (headline && shot) await p.pause(2500).then(() => p.shot(`${shot}-decrypting`));
+        },
+        async () => {
+          if (headline) {
+            await expect(p.page.locator(".scene__headline")).toHaveText(headline, { timeout: WAIT });
+            if (shot) await Promise.all([p.shot(`${shot}-result`), other.shot(`${shot}-result`)]);
+          }
+          const next = () => other.yourMove().isVisible();
+          const over = () => p.page.getByRole("heading", { name: "Victory" }).isVisible();
+          await expect.poll(async () => (await next()) || (await over()), { timeout: WAIT }).toBe(true);
         },
       );
+    };
 
+    await say("The battle. Each player sees their own ranks; every enemy piece is a '?'.");
+    await p1.shot("3-battle");
     if (first === p2) await play(p2, "quiet: Captain f7-f6", "f7", "f6");
-    await play(p1, "fight: Scout h2 charges h7 — hits a Bomb 💣", "h2", "h7", true, "Defender won");
+    await say("Player 1's Scout charges h7 blind. The contract compares two ciphertexts; Zama reveals only who won.");
+    await play(p1, "fight: Scout h2 charges h7 (a Bomb)", "h2", "h7", "Your attacker fell", "4-fight-bomb");
+    await say("Player 2's Marshal, their strongest piece, marches out. Player 1 only sees a '?' moving.");
     await play(p2, "quiet: Marshal b7-b6", "b7", "b6");
     await play(p1, "quiet: General e2-e3", "e2", "e3");
     await play(p2, "quiet: Marshal b6-c6", "b6", "c6");
@@ -382,12 +418,16 @@ async function main() {
     await play(p2, "quiet: Marshal d5-d4", "d5", "d4");
     await play(p1, "quiet: Marshal b5-b6", "b5", "b6");
     await play(p2, "quiet: Marshal d4-d3 (next to the Spy)", "d4", "d3");
-    await play(p1, "fight: Spy d2 attacks the Marshal on d3", "d2", "d3", true, "Attacker won");
+    await say("The Marshal stops next to Player 1's Spy: the one piece that can kill it, but only by attacking first.");
+    await play(p1, "fight: Spy d2 attacks the Marshal on d3", "d2", "d3", "Your attack broke through", "5-fight-spy");
+    await say("Player 2's Marshal is gone, and Player 2 still doesn't know what killed it.");
     await play(p2, "quiet: Scout g7-g6", "g7", "g6");
     await play(p1, "quiet: Marshal b6-b7", "b6", "b7");
     await play(p2, "quiet: Scout g6-g5", "g6", "g5");
-    await play(p1, "fight: Marshal b7 attacks a7", "b7", "a7", true, "Attacker won");
+    await say("Player 1's Marshal breaks into the back row and takes the piece guarding a8.");
+    await play(p1, "fight: Marshal b7 attacks a7", "b7", "a7", "Your attack broke through");
     await play(p2, "quiet: Scout g5-g4", "g5", "g4");
+    await say("The Marshal strikes a8: the Flag. Settlement decrypts both cheat flags before the win is final.");
     await p1.run(
       "capture the Flag on a8 + settlement",
       () => p1.move("a7", "a8", true),
@@ -396,6 +436,8 @@ async function main() {
         await expect(p2.page.getByRole("heading", { name: "Defeat" })).toBeVisible({ timeout: WAIT });
       },
     );
+    await say("Player 1 wins. No rank was ever revealed: not to the opponent, not to the chain.");
+    await Promise.all([p1.shot("6-victory"), p2.shot("6-defeat")]);
     console.log(`\nGame #${id} finished in ${since(started)}: Player 1 Victory, Player 2 Defeat.`);
     await p1.pause(4000); // let the videos hold on the final screens
 
