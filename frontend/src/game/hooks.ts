@@ -276,6 +276,7 @@ export function useAutomation(game: GameView | null | undefined, me: 0 | 1 | nul
   const { client } = useFhe();
   const { send } = useTx();
   const done = useRef(new Set<string>());
+  const current = useRef<string | null>(null); // the task the latest game state calls for
   const [log, setLog] = useState<AutoLog[]>([]);
   const [working, setWorking] = useState<AutoWork | null>(null);
 
@@ -321,6 +322,7 @@ export function useAutomation(game: GameView | null | undefined, me: 0 | 1 | nul
         submit: async () => undefined, // replaced below: only report when the flag is true
       };
     }
+    current.current = task?.key ?? null;
     if (!task || done.current.has(task.key)) return;
     const t = task;
     done.current.add(t.key);
@@ -331,6 +333,7 @@ export function useAutomation(game: GameView | null | undefined, me: 0 | 1 | nul
     (async () => {
       // Nodes and the coprocessor can lag behind a mined tx: retry for a while.
       for (let attempt = 0; attempt < (IS_LOCAL ? 5 : 30); attempt++) {
+        if (current.current !== t.key) return; // the game moved on (someone else submitted it)
         if (attempt > 0) setWorking({ label: t.label, attempt: attempt + 1, since });
         try {
           const res = await client.publicDecrypt(t.handles);
