@@ -39,7 +39,7 @@ test("two local accounts play a full game", async ({ browser }) => {
   await expect(a.getByText("Challenge issued")).toBeVisible();
   await shot(a, "1-waiting");
   await b.getByPlaceholder("Game #").fill(id);
-  await b.getByRole("button", { name: "Join", exact: true }).click();
+  await b.getByRole("button", { name: "Join", exact: true }).first().click(); // the join-by-ID form
 
   // Setup: A keeps the default layout. B swaps its Flag (a8) with the Scout on h7: an exposed flag.
   await expect(b.getByText("Deploy your army")).toBeVisible();
@@ -54,6 +54,13 @@ test("two local accounts play a full game", async ({ browser }) => {
   // A sees its own ranks (user decryption) and only "?" for the enemy.
   await expect(a.getByRole("button", { name: /^e2 your General/ })).toBeVisible();
   await expect(a.getByRole("button", { name: /^e7 enemy piece/ })).toBeVisible();
+
+  // Who moves first is an encrypted on-chain coin flip. If B won it, B opens with a quiet move.
+  await expect(a.getByText(/First move decided by on-chain encrypted randomness/)).toBeVisible();
+  const yourMove = "Your move: pick one of your pieces.";
+  const myTurn = (p: Page) => p.getByText(yourMove).isVisible();
+  await expect.poll(async () => (await myTurn(a)) || (await myTurn(b))).toBe(true);
+  if (await myTurn(b)) await move(b, "d7", "d6");
 
   await move(a, "e2", "e3"); // quiet move
   await move(b, "e7", "e6"); // quiet move
