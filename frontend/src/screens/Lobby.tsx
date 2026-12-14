@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { ConnectButton } from "@rainbow-me/rainbowkit";
+import { useState, type MouseEvent } from "react";
+import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { useQuery } from "@tanstack/react-query";
 import { useAccount, usePublicClient } from "wagmi";
 import { parseEventLogs, type Address } from "viem";
@@ -9,6 +9,7 @@ import { useTx } from "../game/hooks";
 import { Status } from "../game/rules";
 import { goToGame } from "../App";
 import { short } from "../components/Board";
+import { BoardPreview } from "../components/BoardPreview";
 import { ErrorNote } from "../components/ErrorNote";
 
 const DURATIONS = [
@@ -19,6 +20,14 @@ const DURATIONS = [
 ];
 
 const ZERO = "0x0000000000000000000000000000000000000000";
+
+/** Smooth-scrolls to a lobby card (and focuses it if it is an input) without touching the hash route. */
+const jumpTo = (id: string) => (e: MouseEvent) => {
+  e.preventDefault();
+  const el = document.getElementById(id);
+  el?.scrollIntoView({ behavior: "smooth", block: "center" });
+  el?.focus({ preventScroll: true });
+};
 
 interface GameRow {
   id: bigint;
@@ -53,6 +62,7 @@ export function Lobby() {
   const [duration, setDuration] = useState(600);
   const [joinId, setJoinId] = useState("");
   const games = useRecentGames();
+  const { openConnectModal } = useConnectModal();
 
   const create = async () => {
     const receipt = await send("createGame", [duration]);
@@ -82,39 +92,47 @@ export function Lobby() {
   return (
     <div className="lobby">
       <section className="hero">
-        <div className="eyebrow">Confidential gaming on Zama FHEVM</div>
-        <h1>A hidden-rank war game where even the blockchain can't see your army.</h1>
-        <p>
-          Inspired by classic hidden-rank war games. Your ranks are encrypted in your browser. Fights are resolved on
-          ciphertexts, so the chain learns who won, never what fought.
-        </p>
-        <ul className="pillars">
-          <li>
-            <b>🔒 Encrypted ranks</b>
-            <span>Only you can decrypt your pieces</span>
-          </li>
-          <li>
-            <b>⚔ Blind fights</b>
-            <span>Only the outcome is revealed, with a KMS proof</span>
-          </li>
-          <li>
-            <b>⚖ No cheating</b>
-            <span>Illegal moves are caught at settlement</span>
-          </li>
-        </ul>
+        <div className="hero__copy">
+          <div className="eyebrow">Confidential gaming on Zama FHEVM</div>
+          <h1>A hidden-rank war game where even the blockchain can't see your army.</h1>
+          <p>
+            Inspired by classic hidden-rank war games. Your ranks are encrypted in your browser and fights are resolved
+            on ciphertexts: the chain learns who won, never what fought.
+          </p>
+          <ul className="features">
+            <li>
+              <b>🔒 Encrypted ranks</b> only you can decrypt your pieces
+            </li>
+            <li>
+              <b>⚔ Blind fights</b> only the outcome is revealed, with a KMS proof
+            </li>
+            <li>
+              <b>🎲 Fair play</b> on-chain coin flip, illegal moves caught at settlement
+            </li>
+          </ul>
+          <div className="btnrow">
+            {isConnected ? (
+              <>
+                <a className="btn btn--brass" href="#new-game" onClick={jumpTo("new-game")}>
+                  Create game
+                </a>
+                <a className="btn" href="#join" onClick={jumpTo("join-id")}>
+                  Join by ID
+                </a>
+              </>
+            ) : (
+              <button className="btn btn--brass" onClick={openConnectModal}>
+                Connect wallet
+              </button>
+            )}
+          </div>
+        </div>
+        <BoardPreview />
       </section>
 
-      {!isConnected ? (
-        <section className="card card--narrow center">
-          <h2 className="title">Take command</h2>
-          <p className="muted">Connect a wallet to create or join a game.</p>
-          <div className="center">
-            <ConnectButton />
-          </div>
-        </section>
-      ) : (
+      {isConnected && (
         <div className="lobby__grid">
-          <section className="card">
+          <section className="card" id="new-game">
             <div className="eyebrow">New game</div>
             <h2 className="title">Raise an army</h2>
             <p className="muted small">Pick a turn clock. Miss it and your opponent can claim the win.</p>
@@ -147,6 +165,7 @@ export function Lobby() {
               }}
             >
               <input
+                id="join-id"
                 className="input"
                 inputMode="numeric"
                 placeholder="Game #"

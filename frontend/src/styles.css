@@ -6,6 +6,7 @@
   --card-2: #211a12;
   --line: #3b2f1f;
   --line-2: #574428;
+  --card-line: rgba(232, 199, 122, 0.2);
   --brass-hi: #e8c77a;
   --brass-lo: #a87b34;
   --brass: linear-gradient(180deg, var(--brass-hi), var(--brass-lo));
@@ -42,7 +43,7 @@ body {
   min-height: 100vh;
   /* A very faint repeating ciphertext under a radial war-room glow. */
   background:
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='26'><text x='0' y='17' font-family='monospace' font-size='13' fill='%23e8c77a' fill-opacity='0.055'>0x9f3a…c71e ▓▓</text></svg>"),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='26'><text x='0' y='17' font-family='monospace' font-size='13' fill='%23e8c77a' fill-opacity='0.025'>0x9f3a…c71e ▓▓</text></svg>"),
     radial-gradient(ellipse at 50% 30%, var(--bg-1) 0%, #17120c 55%, var(--bg-0) 100%);
   background-attachment: fixed;
 }
@@ -180,6 +181,7 @@ button.pill {
 
 .footer {
   margin-top: 28px;
+  padding-bottom: 24px;
   text-align: center;
   color: var(--muted);
   font-size: 0.9rem;
@@ -208,9 +210,9 @@ button.pill {
 
 .card {
   background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  padding: 28px;
+  border: 1px solid var(--card-line);
+  border-radius: 18px;
+  padding: 22px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
   backdrop-filter: blur(2px);
 }
@@ -223,9 +225,9 @@ button.pill {
   gap: 14px;
 }
 .eyebrow {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 600;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--muted);
   margin-bottom: 14px;
@@ -302,6 +304,11 @@ button.pill {
   gap: 8px;
   flex-wrap: wrap;
 }
+.card--right .btnrow .btn {
+  flex: 1;
+  padding: 10px 8px;
+  font-size: 0.92rem;
+}
 
 .input {
   flex: 1;
@@ -320,48 +327,45 @@ button.pill {
 /* ───────── Lobby ───────── */
 
 .hero {
-  max-width: 880px;
-  margin: 20px auto 40px;
-  text-align: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 48px;
+  align-items: center;
+  margin: 8px 0 36px;
 }
 .hero h1 {
   font-family: var(--serif);
   font-weight: 600;
-  font-size: clamp(2.2rem, 5vw, 3.6rem);
-  line-height: 1.08;
-  margin: 0 0 18px;
+  font-size: clamp(2.2rem, 4.2vw, 3.5rem);
+  line-height: 1.06;
+  margin: 0 0 16px;
 }
 .hero p {
   color: var(--muted);
-  font-size: 1.1rem;
+  font-size: 1.08rem;
   line-height: 1.6;
-  max-width: 680px;
-  margin: 0 auto;
+  margin: 0;
 }
-.pillars {
+.features {
   list-style: none;
   padding: 0;
-  margin: 30px 0 0;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 14px;
-}
-.pillars li {
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 14px;
-  background: rgba(24, 19, 13, 0.6);
+  margin: 20px 0 24px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 8px;
+  color: var(--muted);
 }
-.pillars b {
+.features b {
   color: var(--brass-hi);
   font-weight: 600;
+  margin-right: 6px;
 }
-.pillars span {
-  color: var(--muted);
-  font-size: 0.88rem;
+.preview {
+  container-type: inline-size;
+  pointer-events: none;
+}
+.preview .sq:disabled {
+  cursor: default;
 }
 .lobby__grid {
   display: grid;
@@ -460,8 +464,8 @@ button.pill {
   gap: 14px;
 }
 .avatar {
-  width: 52px;
-  height: 52px;
+  width: 46px;
+  height: 46px;
   border-radius: 50%;
   border: 2px solid var(--red-line);
   background: radial-gradient(circle at 35% 30%, #5a1d1a, #2a0d0c);
@@ -475,7 +479,7 @@ button.pill {
 }
 .opponent__sub {
   color: var(--red-text);
-  font-size: 0.92rem;
+  font-size: 0.84rem;
 }
 
 .roster {
@@ -849,7 +853,7 @@ button.pill {
   box-shadow:
     0 0 0 3px #15100a,
     0 0 0 6px var(--brass-hi),
-    0 0 28px rgba(232, 199, 122, 0.55);
+    0 0 34px 6px rgba(232, 199, 122, 0.6);
   transform: translateY(-2px);
 }
 .sq:not(:disabled):hover .tile--mine {
@@ -1081,6 +1085,10 @@ button.pill {
   .lobby__grid {
     grid-template-columns: 1fr 1fr;
   }
+  .hero {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
 }
 @media (max-width: 760px) {
   .app {
@@ -1104,8 +1112,7 @@ button.pill {
   .tile {
     border-radius: 7px;
   }
-  .lobby__grid,
-  .pillars {
+  .lobby__grid {
     grid-template-columns: 1fr;
   }
   .card {
