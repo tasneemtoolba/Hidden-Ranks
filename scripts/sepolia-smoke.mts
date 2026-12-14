@@ -1,16 +1,25 @@
 /**
- * Sepolia smoke test: one short game between accounts 0 and 1 of MNEMONIC, through @zama-fhe/sdk
+ * Sepolia smoke test: one short game between two wallets, through @zama-fhe/sdk
  * (the same SDK the frontend uses), against the deployed HiddenRanks.
  *
  *   npx hardhat deploy --network sepolia          # writes deployments/sepolia/HiddenRanks.json
  *   npx tsx scripts/sepolia-smoke.mts              # plays: setup x2, setup check, quiet move, fight, resolve
  *
- * Reads MNEMONIC / SEPOLIA_RPC_URL from .env (never printed). Prints gas per tx and FHE latencies,
- * and writes them to deployments/sepolia/smoke-test.json.
+ * Players: PRIVATE_KEY and PRIVATE_KEY_2, or else accounts 0 and 1 of MNEMONIC (from .env, never printed).
+ * Without a second player it exits without playing. Prints gas per tx and FHE latencies, and writes them
+ * to deployments/sepolia/smoke-test.json.
  */
 import "dotenv/config";
 import { readFileSync, writeFileSync } from "node:fs";
-import { Contract, HDNodeWallet, JsonRpcProvider, Mnemonic, type ContractTransactionResponse } from "ethers";
+import {
+  Contract,
+  HDNodeWallet,
+  JsonRpcProvider,
+  Mnemonic,
+  Wallet,
+  type BaseWallet,
+  type ContractTransactionResponse,
+} from "ethers";
 import { MemoryStorage, ZamaSDK } from "@zama-fhe/sdk";
 import { sepolia, type FheChain } from "@zama-fhe/sdk/chains";
 import { createConfig } from "@zama-fhe/sdk/ethers";
@@ -60,18 +69,31 @@ async function publicDecrypt(sdk: ZamaSDK, step: string, handles: string[]) {
   throw new Error(`${step}: public decryption did not succeed within ~3 min`);
 }
 
+/** The two players: PRIVATE_KEY + PRIVATE_KEY_2, or accounts 0 and 1 of MNEMONIC. */
+function players(provider: JsonRpcProvider): [BaseWallet, BaseWallet] | null {
+  const { PRIVATE_KEY, PRIVATE_KEY_2, MNEMONIC } = process.env;
+  if (PRIVATE_KEY) {
+    const wallet = (key: string) => new Wallet(key.replace(/^(0x)?/, "0x"), provider);
+    return PRIVATE_KEY_2 ? [wallet(PRIVATE_KEY), wallet(PRIVATE_KEY_2)] : null;
+  }
+  if (!MNEMONIC) return null;
+  const mnemonic = Mnemonic.fromPhrase(MNEMONIC);
+  const at = (i: number) => HDNodeWallet.fromMnemonic(mnemonic, `m/44'/60'/0'/0/${i}`).connect(provider);
+  return [at(0), at(1)];
+}
+
 async function main() {
-  const phrase = process.env.MNEMONIC;
-  if (!phrase) throw new Error("MNEMONIC missing in .env");
   const provider = new JsonRpcProvider(RPC);
-  const mnemonic = Mnemonic.fromPhrase(phrase);
-  const [walletA, walletB] = [0, 1].map((i) =>
-    HDNodeWallet.fromMnemonic(mnemonic, `m/44'/60'/0'/0/${i}`).connect(provider),
-  );
+  const wallets = players(provider);
+  if (!wallets) {
+    console.log("No second player (PRIVATE_KEY_2 or MNEMONIC) in .env: smoke game skipped.");
+    return;
+  }
+  const [walletA, walletB] = wallets;
   console.log(`HiddenRanks ${ADDRESS}\nplayer A ${walletA.address}\nplayer B ${walletB.address}\n`);
 
   const chain = { ...sepolia, network: RPC } as const satisfies FheChain;
-  const sdkFor = (signer: HDNodeWallet) =>
+  const sdkFor = (signer: BaseWallet) =>
     new ZamaSDK(
       createConfig({ chains: [chain], signer, storage: new MemoryStorage(), relayers: { [chain.id]: node() } }),
     );
