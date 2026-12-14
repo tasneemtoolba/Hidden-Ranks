@@ -1,7 +1,8 @@
 import { useMemo, useState, type DragEvent } from "react";
 import { useAccount } from "wagmi";
 import { ARMY, PIECES, ROSTER, homeSquares, defaultLayout, randomLayout, squareName } from "../game/rules";
-import { useTx, prettyError, type GameView } from "../game/hooks";
+import { useTx, type GameView } from "../game/hooks";
+import { prettyError } from "../game/errors";
 import { useFhe } from "../fhe/FheProvider";
 import { GAME_ADDRESS } from "../network";
 import { Board, Tile, short } from "../components/Board";

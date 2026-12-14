@@ -2,11 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useConfig, usePublicClient, useWriteContract } from "wagmi";
 import { waitForTransactionReceipt } from "wagmi/actions";
-import { BaseError, ContractFunctionRevertedError, type Address, type Hex } from "viem";
+import type { Address, Hex } from "viem";
 import { hiddenRanksAbi as abi } from "../contract/abi";
 import { CHAIN, GAME_ADDRESS, IS_LOCAL, POLL_MS } from "../network";
 import { useFhe } from "../fhe/FheProvider";
 import { lower } from "../fhe/types";
+import { prettyError } from "./errors";
 import { Status } from "./rules";
 
 export interface FightEvent {
@@ -135,16 +136,6 @@ export function useGame(id: bigint | null) {
       };
     },
   });
-}
-
-/** Turns viem/wagmi errors into one readable line (custom error name when the contract reverted). */
-export function prettyError(e: unknown): string {
-  if (e instanceof BaseError) {
-    const revert = e.walk((err) => err instanceof ContractFunctionRevertedError);
-    if (revert instanceof ContractFunctionRevertedError && revert.data?.errorName) return revert.data.errorName;
-    return e.shortMessage;
-  }
-  return e instanceof Error ? e.message : String(e);
 }
 
 type WriteName =
