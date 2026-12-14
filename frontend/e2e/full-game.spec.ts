@@ -80,6 +80,7 @@ test("two local accounts play a full game", async ({ browser }) => {
   await expect(b.getByRole("heading", { name: "Defeat" })).toBeVisible();
   await expect(a.getByText("The flag was captured.")).toBeVisible();
   await expect(a.getByRole("link", { name: "Share on X" })).toBeVisible();
+  await expect(a.locator(".overlay")).toHaveCount(0); // let the last fight overlay finish
   await shot(a, "4-victory");
   await shot(b, "5-defeat");
 });
