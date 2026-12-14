@@ -7,7 +7,7 @@ import { hiddenRanksAbi as abi } from "../contract/abi";
 import { CHAIN, GAME_ADDRESS, IS_LOCAL, POLL_MS } from "../network";
 import { useFhe } from "../fhe/FheProvider";
 import { lower } from "../fhe/types";
-import { prettyError } from "./errors";
+import { CANCELLED, prettyError } from "./errors";
 import { Status } from "./rules";
 
 export interface FightEvent {
@@ -215,6 +215,7 @@ export function useMyRanks(game: GameView | null | undefined, me: 0 | 1 | null) 
   const [ranks, setRanks] = useState<Record<string, number>>({});
   const [unlocked, setUnlocked] = useState(IS_LOCAL);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const busy = useRef(false);
 
   const mine = game && me !== null ? game.rankHandles.filter((h, sq) => game.owners[sq] === me + 1) : [];
@@ -234,12 +235,19 @@ export function useMyRanks(game: GameView | null | undefined, me: 0 | 1 | null) 
         });
         setError(null);
       })
-      .catch((e) => setError(prettyError(e)))
+      .catch((e) => {
+        const msg = prettyError(e);
+        setError(msg);
+        // A declined permit asks again on the next click. Anything else (typically Zama's copy of the ACL lagging
+        // a few blocks behind the commit: "not entitled to decrypt") is retried.
+        if (msg === CANCELLED) setUnlocked(false);
+        else setTimeout(() => setAttempt((n) => n + 1), IS_LOCAL ? 1000 : 4000);
+      })
       .finally(() => {
         busy.current = false;
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [client, unlocked, missingKey]);
+  }, [client, unlocked, missingKey, attempt]);
 
   const rankAt = (sq: number): number | undefined =>
     game && me !== null && game.owners[sq] === me + 1 ? ranks[lower(game.rankHandles[sq])] : undefined;

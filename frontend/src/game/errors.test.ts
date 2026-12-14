@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ChainMismatchError, InsufficientFundsError, UserRejectedRequestError } from "viem";
 import { sepolia } from "viem/chains";
-import { CANCELLED, NO_GAS, WRONG_CHAIN, prettyError } from "./errors";
+import { CANCELLED, NOT_SYNCED, NO_GAS, WRONG_CHAIN, prettyError } from "./errors";
 
 describe("prettyError", () => {
   it("reports a rejected transaction as cancelled", () => {
@@ -20,6 +20,11 @@ describe("prettyError", () => {
 
   it("asks to switch networks on a chain mismatch", () => {
     expect(prettyError(new ChainMismatchError({ chain: sepolia, currentChainId: 1 }))).toBe(WRONG_CHAIN);
+  });
+
+  it("explains the ACL sync lag right after a commit", () => {
+    const relayer = new Error("Account 0xe1eD is not entitled to decrypt encrypted value 0xe186");
+    expect(prettyError(new Error("user decryption failed", { cause: relayer }))).toBe(NOT_SYNCED);
   });
 
   it("passes other errors through", () => {
