@@ -4,6 +4,7 @@ import { Progress } from "../components/Progress";
 import { useTx, type AutoWork, type GameView, type LogEntry } from "../game/hooks";
 import { ARMY, Outcome, PIECES, ROSTER, Status, isMovable, legalTargets, squareName } from "../game/rules";
 import { IS_LOCAL } from "../network";
+import { ErrorNote } from "../components/ErrorNote";
 
 interface Ranks {
   rankAt: (sq: number) => number | undefined;
@@ -156,7 +157,7 @@ export function Battle({ game, me, ranks, working, now, marks }: Props) {
           })}
         </ul>
         {ranks.decrypting && <p className="tiny muted">Decrypting your pieces…</p>}
-        {ranks.error && <p className="tiny error">{ranks.error}</p>}
+        <ErrorNote message={ranks.error} small />
         <div className="lockcard">
           <b>🔒 Encrypted on-chain</b>
           <p>Your ranks are FHE ciphertexts. Nobody, not your opponent and not the chain, can read them.</p>
@@ -265,7 +266,7 @@ export function Battle({ game, me, ranks, working, now, marks }: Props) {
         >
           {pending === "move" ? (stage ?? "Sending…") : "Confirm attack ⚔"}
         </button>
-        {error && <p className="tiny error">{error}</p>}
+        <ErrorNote message={error} small />
         {IS_LOCAL && <p className="tiny muted">Local mock: decryption is instant. On Sepolia it takes seconds.</p>}
       </aside>
     </div>

@@ -7,6 +7,7 @@ import { Progress } from "../components/Progress";
 import { Setup } from "./Setup";
 import { Battle } from "./Battle";
 import { GameOver } from "./GameOver";
+import { ErrorNote } from "../components/ErrorNote";
 
 function useNow() {
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
@@ -135,7 +136,7 @@ export function GameScreen({ id }: { id: bigint }) {
           </button>
         </div>
       )}
-      {error && <p className="notice notice--error">{error}</p>}
+      <ErrorNote message={error} />
       {moment && <FightOverlay key={moment.key} fight={moment} />}
     </div>
   );

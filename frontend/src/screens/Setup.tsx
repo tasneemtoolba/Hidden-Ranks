@@ -7,6 +7,7 @@ import { useFhe } from "../fhe/FheProvider";
 import { GAME_ADDRESS } from "../network";
 import { Board, Tile, short } from "../components/Board";
 import { Progress } from "../components/Progress";
+import { ErrorNote } from "../components/ErrorNote";
 
 type Pick = { kind: "tray"; rank: number } | { kind: "square"; sq: number } | null;
 
@@ -210,7 +211,7 @@ export function Setup({ game, me, now }: { game: GameView; me: 0 | 1; now: numbe
             </button>
           </>
         )}
-        {(encError || error) && <p className="tiny error">{encError ?? error}</p>}
+        <ErrorNote message={encError ?? error} small />
       </aside>
     </div>
   );
