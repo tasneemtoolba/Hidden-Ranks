@@ -3,7 +3,9 @@ import { useAccount } from "wagmi";
 import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { useAutomation, useGame, useMyRanks, useTx } from "../game/hooks";
 import { Status, squareName } from "../game/rules";
-import { FightOverlay, type FightMoment } from "../components/FightOverlay";
+import type { Hex } from "viem";
+import { FightScene, type Scene, type Side } from "../components/FightScene";
+import { narrate } from "../game/story";
 import { Progress } from "../components/Progress";
 import { Setup } from "./Setup";
 import { Battle } from "./Battle";
@@ -20,8 +22,8 @@ function useNow() {
   return now;
 }
 
-/** How long the fight overlay stays up. */
-const OVERLAY_MS = 1600;
+/** How long the fight scene stays up once the outcome is revealed. */
+const SCENE_HOLD_MS = 3800;
 
 export function GameScreen({ id }: { id: bigint }) {
   const { address } = useAccount();
@@ -42,32 +44,75 @@ export function GameScreen({ id }: { id: bigint }) {
   const ranks = useMyRanks(game, me);
   const auto = useAutomation(game, me);
 
-  // Fight overlay: show each newly resolved fight once (not the ones that happened before the page loaded).
+  // The fight scene opens when an attack lands (Zama is decrypting) and shows the outcome once it is verified.
+  const [scene, setScene] = useState<Scene | null>(null);
+  const fightRanks = useRef(new Map<string, number>()); // "from-to" → my piece's rank in that fight
   const seen = useRef<Set<string> | null>(null);
-  const [moment, setMoment] = useState<FightMoment | null>(null);
+
+  useEffect(() => {
+    if (!game || game.status !== Status.PendingFight) return;
+    const key = `fight-${game.moveCount}`;
+    if (scene?.key === key) return;
+    const side = (sq: number): Side => {
+      const mine = me !== null && game.owners[sq] === me + 1;
+      return { mine, rank: mine ? ranks.rankAt(sq) : undefined, handle: game.rankHandles[sq] };
+    };
+    const attacker = side(game.pendingFrom);
+    const defender = side(game.pendingTo);
+    const myRank = attacker.mine ? attacker.rank : defender.rank;
+    if (myRank !== undefined) fightRanks.current.set(`${game.pendingFrom}-${game.pendingTo}`, myRank);
+    setScene({
+      key,
+      square: squareName(game.pendingTo),
+      attacker,
+      defender,
+      iAttacked: me === null ? null : attacker.mine,
+      since: Date.now(),
+    });
+  }, [game, me, ranks, scene?.key]);
+
   useEffect(() => {
     if (!game) return;
     if (seen.current === null) {
-      seen.current = new Set(game.fights.map((f) => f.key));
+      seen.current = new Set(game.fights.map((f) => f.key)); // not the fights from before the page loaded
       return;
     }
     const fresh = game.fights.filter((f) => !seen.current!.has(f.key));
     for (const f of fresh) seen.current.add(f.key);
     const last = fresh[fresh.length - 1];
-    if (last) {
-      setMoment({
-        key: last.key,
-        outcome: last.outcome,
-        iAttacked: me === null || last.attacker === null ? null : last.attacker === me,
-        square: squareName(last.to),
-      });
-    }
+    if (!last) return;
+    const iAttacked = me === null || last.attacker === null ? null : last.attacker === me;
+    const entry = { key: last.key, player: last.attacker ?? 0, from: last.from, to: last.to, attack: true };
+    const sentence = narrate(
+      { ...entry, outcome: last.outcome },
+      me,
+      fightRanks.current.get(`${last.from}-${last.to}`),
+    );
+    setScene((s) => {
+      // Normally the pending scene is already up; if we missed it (fast local node), open it now.
+      const hidden = (mine: boolean): Side => ({ mine, handle: "0x" as Hex });
+      const base: Scene =
+        s && s.outcome === undefined
+          ? s
+          : {
+              key: last.key,
+              square: squareName(last.to),
+              attacker: hidden(iAttacked === true),
+              defender: hidden(iAttacked === false),
+              iAttacked,
+              since: Date.now(),
+            };
+      return { ...base, outcome: last.outcome, decryptMs: Date.now() - base.since, sentence: sentence.text };
+    });
   }, [game, me]);
+
   useEffect(() => {
-    if (!moment) return;
-    const t = setTimeout(() => setMoment(null), OVERLAY_MS);
+    if (scene?.outcome === undefined) return;
+    const t = setTimeout(() => setScene(null), SCENE_HOLD_MS);
     return () => clearTimeout(t);
-  }, [moment]);
+  }, [scene?.outcome, scene?.key]);
+
+  const fightRank = (from: number, to: number) => fightRanks.current.get(`${from}-${to}`);
 
   if (isLoading) return <Centered title="Loading the battlefield…" spinner />;
   if (loadError) return <Centered title="Could not load the game" text={String(loadError)} />;
@@ -124,11 +169,12 @@ export function GameScreen({ id }: { id: bigint }) {
         <Centered title="Armies are deploying" text="Both players are placing their pieces." spinner />
       );
   } else if (game.status === Status.Finished) {
-    body = <GameOver game={game} me={me} />;
+    body = <GameOver game={game} me={me} fightRank={fightRank} />;
   } else {
     body = (
       <Battle
         game={game}
+        fightRank={fightRank}
         me={me}
         ranks={ranks}
         working={auto.working}
@@ -136,7 +182,7 @@ export function GameScreen({ id }: { id: bigint }) {
         marks={
           game.status === Status.PendingFight
             ? [game.pendingFrom, game.pendingTo]
-            : lastFight && moment
+            : lastFight && scene
               ? [lastFight.to]
               : []
         }
@@ -158,7 +204,7 @@ export function GameScreen({ id }: { id: bigint }) {
         </div>
       )}
       <ErrorNote message={error} />
-      {moment && <FightOverlay key={moment.key} fight={moment} />}
+      {scene && <FightScene key={scene.key} scene={scene} />}
     </div>
   );
 }

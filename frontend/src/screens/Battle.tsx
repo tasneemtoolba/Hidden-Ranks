@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Board, short } from "../components/Board";
 import { Progress } from "../components/Progress";
-import { useTx, type AutoWork, type GameView, type LogEntry } from "../game/hooks";
-import { ARMY, Outcome, PIECES, ROSTER, Status, isMovable, legalTargets, squareName } from "../game/rules";
+import { useTx, type AutoWork, type GameView } from "../game/hooks";
+import { ARMY, PIECES, ROSTER, Status, isMovable, legalTargets, squareName } from "../game/rules";
+import { narrate, score } from "../game/story";
 import { IS_LOCAL } from "../network";
 import { ErrorNote } from "../components/ErrorNote";
 
@@ -21,6 +22,7 @@ interface Props {
   working: AutoWork | null;
   now: number;
   marks: number[];
+  fightRank: (from: number, to: number) => number | undefined;
 }
 
 const mmss = (s: number) => {
@@ -28,26 +30,7 @@ const mmss = (s: number) => {
   return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
 };
 
-/** Outcome line and colour for the battle log, from the reader's point of view. */
-function logLine(e: LogEntry, me: 0 | 1 | null): { text: string; tone: string } {
-  if (e.outcome === undefined) return { text: "Decrypting the outcome…", tone: "pending" };
-  const iAttacked = me !== null && e.player === me;
-  const good = (attackerGood: boolean) => (me === null ? "neutral" : attackerGood === iAttacked ? "good" : "bad");
-  switch (e.outcome) {
-    case Outcome.AttackerWins:
-      return { text: "Attacker won · ranks stay secret", tone: good(true) };
-    case Outcome.DefenderWins:
-      return { text: "Defender won · ranks stay secret", tone: good(false) };
-    case Outcome.BothDie:
-      return { text: "Both fell · equal ranks", tone: "neutral" };
-    case Outcome.FlagCaptured:
-      return { text: "Flag captured!", tone: good(true) };
-    default:
-      return { text: "Illegal move · attacker forfeits", tone: good(false) };
-  }
-}
-
-export function Battle({ game, me, ranks, working, now, marks }: Props) {
+export function Battle({ game, me, ranks, working, now, marks, fightRank }: Props) {
   const { send, pending, stage, error } = useTx();
   const [selected, setSelected] = useState<number | null>(null);
   const [armed, setArmed] = useState<number | null>(null);
@@ -191,6 +174,7 @@ export function Battle({ game, me, ranks, working, now, marks }: Props) {
 
       {/* ── Right: clock, log, actions ── */}
       <aside className="card card--right">
+        {me !== null && <Scoreboard game={game} me={me} />}
         <div className="eyebrow">{heading}</div>
         {game.status === Status.Active && (
           <>
@@ -234,30 +218,26 @@ export function Battle({ game, me, ranks, working, now, marks }: Props) {
         <ul className="battlelog">
           {[...game.log]
             .reverse()
-            .slice(0, 5)
-            .map((e) =>
-              e.attack ? (
-                <li key={e.key} className={`log--${logLine(e, me).tone}`}>
-                  <span className="log__move">
-                    ⚔ {squareName(e.from)} → {squareName(e.to)}
-                  </span>
-                  <span className="log__res">{logLine(e, me).text}</span>
+            .slice(0, 6)
+            .map((e) => {
+              const line = narrate(e, me, fightRank(e.from, e.to));
+              return (
+                <li key={e.key} className={`log--${e.attack ? line.tone : "quiet"}`}>
+                  {e.attack && <span aria-hidden>⚔ </span>}
+                  {line.text}
                 </li>
-              ) : (
-                <li key={e.key} className="log--quiet">
-                  {squareName(e.from)} → {squareName(e.to)} · quiet move
-                </li>
-              ),
-            )}
+              );
+            })}
           {game.log.length === 0 && <li className="log--quiet">No moves yet.</li>}
         </ul>
         <div className="howto">
-          <b>How a fight works</b>
-          <ol>
-            <li>Both ranks stay encrypted</li>
-            <li>The contract compares ciphertexts</li>
-            <li>Only the result is decrypted, with a KMS proof</li>
-          </ol>
+          <b>What beats what</b>
+          <ul>
+            <li>Higher rank wins; equal ranks both fall</li>
+            <li>The Spy (1) beats the Marshal (10), but only when it attacks</li>
+            <li>Bombs destroy any attacker except a Miner (3)</li>
+            <li>Capture the enemy Flag to win</li>
+          </ul>
         </div>
         <button
           className="btn btn--brass btn--block"
@@ -269,6 +249,31 @@ export function Battle({ game, me, ranks, working, now, marks }: Props) {
         <ErrorNote message={error} small />
         {IS_LOCAL && <p className="tiny muted">Local mock: decryption is instant. On Sepolia it takes seconds.</p>}
       </aside>
+    </div>
+  );
+}
+
+/** Pieces left on each side, my fights, and who is ahead. */
+function Scoreboard({ game, me }: { game: GameView; me: 0 | 1 }) {
+  const s = score(game, me);
+  const lead = s.mine === s.theirs ? "Even" : s.mine > s.theirs ? "You're ahead" : "They're ahead";
+  return (
+    <div className="scoreboard">
+      <div className="score__side score__side--me">
+        <b>{s.mine}</b>
+        <span>your pieces</span>
+      </div>
+      <div className="score__lead">{lead}</div>
+      <div className="score__side score__side--them">
+        <b>{s.theirs}</b>
+        <span>their pieces</span>
+      </div>
+      <div className="score__bar" aria-hidden>
+        <span style={{ width: `${(100 * s.mine) / Math.max(1, s.mine + s.theirs)}%` }} />
+      </div>
+      <div className="score__fights">
+        Fights: <b>{s.won}</b> won · <b>{s.lost}</b> lost · <b>{s.tied}</b> tied
+      </div>
     </div>
   );
 }
