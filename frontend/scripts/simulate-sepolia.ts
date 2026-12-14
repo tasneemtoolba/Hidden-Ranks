@@ -128,8 +128,12 @@ class Player {
         try {
           return { result: await this.rpc(signer, wallet, method, params ?? []) };
         } catch (e) {
-          const err = e as { code?: number; message?: string; data?: unknown; info?: { error?: { data?: unknown } } };
-          return { error: { code: err.code ?? -32603, message: err.message, data: err.data ?? err.info?.error?.data } };
+          // Shape errors like a wallet does: numeric codes, and a revert as code 3 with its data, so viem in the
+          // page can decode the contract's custom error (e.g. BadStatus).
+          const err = e as { code?: unknown; message?: string; data?: unknown; info?: { error?: { data?: unknown } } };
+          const data = err.data ?? err.info?.error?.data;
+          const code = typeof err.code === "number" ? err.code : data ? 3 : -32603;
+          return { error: { code, message: data ? "execution reverted" : err.message, data } };
         }
       });
       await this.page.addInitScript(injectProvider, `Sim player ${this.index + 1}`);
