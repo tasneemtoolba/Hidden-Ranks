@@ -104,10 +104,13 @@ async function main() {
     await tx(`commitSetup (${name})`, contract.commitSetup(id, enc.encryptedValues, enc.inputProof, squares));
   }
 
-  // Setup check: public decryption of both army-validity flags.
+  // Setup check: one public decryption of both army-validity flags and the first-move coin flip.
   const [v0, v1] = await A.getArmyValidHandles(id);
-  const valid = await publicDecrypt(sdkA, "publicDecrypt army flags", [v0, v1]);
+  const coin: string = await A.getFirstMoveHandle(id);
+  const valid = await publicDecrypt(sdkA, "publicDecrypt army flags + coin flip", [v0, v1, coin]);
   await tx("resolveSetup", A.resolveSetup(id, valid.abiEncodedClearValues, valid.decryptionProof));
+  const first = Number((await A.getGame(id)).turn);
+  console.log(`first move (encrypted coin flip): player ${first === 0 ? "A" : "B"}`);
 
   // User decryption of one of A's own pieces (EIP-712 permit signed by A's wallet).
   const handles: string[] = await A.getRankHandles(id);
@@ -120,11 +123,19 @@ async function main() {
     log({ step: "userDecrypt own Marshal (A)", ms: t() - start, note: `= ${String(v)} (expect 10)` });
   }
 
-  // One quiet move, then a fight: B's Scout charges A's Scout down the a-file (both die).
-  await tx("move quiet: A General e2-e3", A.move(id, 12, 20));
-  const [c0] = await A.getCheatHandles(id);
-  await publicDecrypt(sdkB, "publicDecrypt A's cheat flag", [c0]);
-  await tx("move attack: B Scout a7xa2", B.move(id, 48, 8));
+  // One quiet move by whoever won the coin flip, then the other side's Scout charges down the a-file
+  // into the enemy Scout (both die).
+  if (first === 0) {
+    await tx("move quiet: A General e2-e3", A.move(id, 12, 20));
+    const [c0] = await A.getCheatHandles(id);
+    await publicDecrypt(sdkB, "publicDecrypt A's cheat flag", [c0]);
+    await tx("move attack: B Scout a7xa2", B.move(id, 48, 8));
+  } else {
+    await tx("move quiet: B General e7-e6", B.move(id, 52, 44));
+    const [, c1] = await A.getCheatHandles(id);
+    await publicDecrypt(sdkA, "publicDecrypt B's cheat flag", [c1]);
+    await tx("move attack: A Scout a2xa7", A.move(id, 8, 48));
+  }
   const outcomeHandle: string = await A.getPendingOutcomeHandle(id);
   const out = await publicDecrypt(sdkA, "publicDecrypt fight outcome", [outcomeHandle]);
   const outcome = Object.values(out.clearValues)[0];
