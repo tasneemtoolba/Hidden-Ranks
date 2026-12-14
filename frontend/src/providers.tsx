@@ -31,7 +31,7 @@ export function Providers({ children }: { children: ReactNode }) {
     <WagmiProvider config={wagmiConfig}>
       <QueryClientProvider client={queryClient}>
         <RainbowKitProvider
-          theme={darkTheme({ accentColor: "#c9a24a", accentColorForeground: "#1a140b", borderRadius: "small" })}
+          theme={darkTheme({ accentColor: "#ffd60a", accentColorForeground: "#0b0f1a", borderRadius: "small" })}
         >
           {zamaConfig ? <ZamaProvider config={zamaConfig}>{inner}</ZamaProvider> : inner}
         </RainbowKitProvider>
