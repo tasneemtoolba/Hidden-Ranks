@@ -27,3 +27,4 @@ yarn.lock
 # frontend test output
 frontend/test-results
 frontend/playwright-report
+frontend/.vercel
