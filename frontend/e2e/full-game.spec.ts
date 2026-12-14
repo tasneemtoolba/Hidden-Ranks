@@ -67,6 +67,7 @@ test("two local accounts play a full game", async ({ browser }) => {
   await expect(a.getByText("e7 → e6 · quiet move")).toBeVisible(); // the battle log shows quiet moves
   await move(a, "g2", "g7", true, "2-board-attack"); // Scout charges B's Scout: both fall
   await expect(a.getByText("Both pieces fell")).toBeVisible(); // the fight overlay
+  if (process.env.SHOTS) await a.waitForTimeout(500); // the overlay at full opacity
   await shot(a, "3-fight-overlay");
   await expect(a.getByText("Both fell · equal ranks")).toBeVisible(); // the battle log
   await expect(b.getByRole("button", { name: /^g7$/ })).toBeVisible(); // g7 is now empty for B too
