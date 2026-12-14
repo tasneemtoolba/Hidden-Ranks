@@ -197,7 +197,7 @@ export function useTx() {
     stage === "wallet"
       ? IS_LOCAL
         ? "Sending transaction…"
-        : "Confirm in your wallet…"
+        : "Waiting for your wallet…"
       : stage === "mining"
         ? IS_LOCAL
           ? "Mining…"
