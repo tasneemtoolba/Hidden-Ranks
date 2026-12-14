@@ -28,3 +28,4 @@ yarn.lock
 frontend/test-results
 frontend/playwright-report
 frontend/.vercel
+deployments
