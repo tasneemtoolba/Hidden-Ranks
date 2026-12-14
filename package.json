@@ -91,7 +91,8 @@
     "bench": "cross-env BENCH=1 hardhat test test/Benchmark.ts && prettier --write docs/benchmarks.md",
     "verify:sepolia": "tsx scripts/verify-sourcify.mts",
     "smoke:sepolia": "tsx scripts/sepolia-smoke.mts",
-    "simulate:sepolia": "cd frontend && tsx --env-file=../.env scripts/simulate-sepolia.ts"
+    "simulate:sepolia": "cd frontend && tsx --env-file=../.env scripts/simulate-sepolia.ts",
+    "bot:sepolia": "tsx scripts/bot-sepolia.mts"
   },
   "overrides": {
     "ws@>=7.0.0 <7.5.10": ">=7.5.10",
