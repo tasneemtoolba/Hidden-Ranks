@@ -340,7 +340,8 @@ export function useAutomation(game: GameView | null | undefined, me: 0 | 1 | nul
           return;
         } catch (e) {
           const msg = prettyError(e);
-          if (msg === "BadStatus") return; // someone else already submitted it
+          // Someone else already submitted it, or our node lags (or Sepolia reorged): let the next poll decide.
+          if (msg === "BadStatus") return void done.current.delete(t.key);
           await new Promise((r) => setTimeout(r, IS_LOCAL ? 500 : 2000));
         }
       }
