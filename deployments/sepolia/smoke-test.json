@@ -1,0 +1,85 @@
+{
+  "date": "2026-12-14T21:01:39.837Z",
+  "address": "0x274A07D51f8fee6762e0D17f0bc04A19a83c1557",
+  "gameId": "5",
+  "sdk": "@zama-fhe/sdk 3.9.2 (node relayer)",
+  "rows": [
+    {
+      "step": "createGame (A)",
+      "gas": "360359",
+      "ms": 17567,
+      "note": "0xae71b2145f061ad1ee5b4cbc7505535f97c93513d6b674dd352a9aac66c6a71b"
+    },
+    {
+      "step": "joinGame (B)",
+      "gas": "931383",
+      "ms": 9349,
+      "note": "0xc82abdbdc9d2057d34df6c35d29d9e63aae9146da568fa8e56bc10f5d633e2ed"
+    },
+    {
+      "step": "encrypt 10 ranks (A, SDK node relayer)",
+      "ms": 9848
+    },
+    {
+      "step": "commitSetup (A)",
+      "gas": "5406483",
+      "ms": 17647,
+      "note": "0xe0412e9e5cedd50a46013a0bbbe3b4161ce9f031b47ea0a8bf492922e61e914d"
+    },
+    {
+      "step": "encrypt 10 ranks (B, SDK node relayer)",
+      "ms": 4831
+    },
+    {
+      "step": "commitSetup (B)",
+      "gas": "5679960",
+      "ms": 5112,
+      "note": "0x24ab1a83358c603d51e8e2fad3650930970314eec632f85a7aa869f2b6d237b9"
+    },
+    {
+      "step": "publicDecrypt army flags + coin flip",
+      "ms": 5364,
+      "note": "1 attempt(s)"
+    },
+    {
+      "step": "resolveSetup",
+      "gas": "393063",
+      "ms": 5153,
+      "note": "0xa1d7d5db2b5def3ca1632ff3b8606fc47c92f9d6eaf5624ee9a61eb6fb5c9642"
+    },
+    {
+      "step": "userDecrypt own Marshal (A)",
+      "ms": 3220,
+      "note": "= 10 (expect 10)"
+    },
+    {
+      "step": "move quiet: B General e7-e6",
+      "gas": "530924",
+      "ms": 9273,
+      "note": "0x806af20e6209252258aa4cc02b4aa7859336f72d0b1b9e229b87fd6fa3053777"
+    },
+    {
+      "step": "publicDecrypt B's cheat flag",
+      "ms": 2807,
+      "note": "1 attempt(s)"
+    },
+    {
+      "step": "move attack: A Scout a2xa7",
+      "gas": "1027134",
+      "ms": 9250,
+      "note": "0x74dee5eeffbf95b3c18189d2677a1a169ae2013d77d8d88db89b919e333bc752"
+    },
+    {
+      "step": "publicDecrypt fight outcome",
+      "ms": 2734,
+      "note": "1 attempt(s)"
+    },
+    {
+      "step": "resolve fight",
+      "gas": "413404",
+      "ms": 21700,
+      "note": "0x781a39c19163e4bcf0ee710aacbbb906a29c4d8213853f8748478c90e1a17bcc"
+    }
+  ],
+  "issues": []
+}

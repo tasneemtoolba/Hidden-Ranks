@@ -17,6 +17,7 @@ import {
   JsonRpcProvider,
   Mnemonic,
   Wallet,
+  isError,
   type BaseWallet,
   type ContractTransactionResponse,
 } from "ethers";
@@ -42,13 +43,25 @@ const log = (r: Row) => {
   );
 };
 
-async function tx(step: string, p: Promise<ContractTransactionResponse>) {
+/**
+ * Sends a tx and waits for it. A revert is retried: Sepolia can reorg the block that held the previous tx,
+ * so a call that depends on it (e.g. resolveSetup after the last commitSetup) may land first and revert.
+ * A reverted tx changes no state, so resending it is safe.
+ */
+async function tx(step: string, send: () => Promise<ContractTransactionResponse>) {
   const start = t();
-  const sent = await p;
-  const receipt = await sent.wait();
-  if (!receipt || receipt.status !== 1) throw new Error(`${step} reverted`);
-  log({ step, gas: receipt.gasUsed, ms: t() - start, note: receipt.hash });
-  return receipt;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const receipt = (await (await send()).wait())!;
+      log({ step, gas: receipt.gasUsed, ms: t() - start, note: receipt.hash });
+      return receipt;
+    } catch (e) {
+      // ethers throws CALL_EXCEPTION for a reverted tx (and for a failed gas estimate).
+      if (!isError(e, "CALL_EXCEPTION") || attempt === 3) throw e;
+      issues.push(`${step}: attempt ${attempt} reverted (${e.receipt?.hash ?? "estimate"}), retrying`);
+      await new Promise((r) => setTimeout(r, 6000));
+    }
+  }
 }
 
 /** Public decryption with retries: the coprocessor/KMS can lag behind a mined tx. */
@@ -103,9 +116,9 @@ async function main() {
   const B = new Contract(ADDRESS, deployment.abi, walletB);
 
   // Lobby
-  await tx("createGame (A)", A.createGame(600));
+  await tx("createGame (A)", () => A.createGame(600));
   const id: bigint = await A.gameCount();
-  await tx("joinGame (B)", B.joinGame(id));
+  await tx("joinGame (B)", () => B.joinGame(id));
   console.log(`game #${id}`);
 
   // Setup: same army for both, mirrored.
@@ -123,14 +136,14 @@ async function main() {
       userAddress: wallet.address as `0x${string}`,
     });
     log({ step: `encrypt 10 ranks (${name}, SDK node relayer)`, ms: t() - start });
-    await tx(`commitSetup (${name})`, contract.commitSetup(id, enc.encryptedValues, enc.inputProof, squares));
+    await tx(`commitSetup (${name})`, () => contract.commitSetup(id, enc.encryptedValues, enc.inputProof, squares));
   }
 
   // Setup check: one public decryption of both army-validity flags and the first-move coin flip.
   const [v0, v1] = await A.getArmyValidHandles(id);
   const coin: string = await A.getFirstMoveHandle(id);
   const valid = await publicDecrypt(sdkA, "publicDecrypt army flags + coin flip", [v0, v1, coin]);
-  await tx("resolveSetup", A.resolveSetup(id, valid.abiEncodedClearValues, valid.decryptionProof));
+  await tx("resolveSetup", () => A.resolveSetup(id, valid.abiEncodedClearValues, valid.decryptionProof));
   const first = Number((await A.getGame(id)).turn);
   console.log(`first move (encrypted coin flip): player ${first === 0 ? "A" : "B"}`);
 
@@ -148,20 +161,20 @@ async function main() {
   // One quiet move by whoever won the coin flip, then the other side's Scout charges down the a-file
   // into the enemy Scout (both die).
   if (first === 0) {
-    await tx("move quiet: A General e2-e3", A.move(id, 12, 20));
+    await tx("move quiet: A General e2-e3", () => A.move(id, 12, 20));
     const [c0] = await A.getCheatHandles(id);
     await publicDecrypt(sdkB, "publicDecrypt A's cheat flag", [c0]);
-    await tx("move attack: B Scout a7xa2", B.move(id, 48, 8));
+    await tx("move attack: B Scout a7xa2", () => B.move(id, 48, 8));
   } else {
-    await tx("move quiet: B General e7-e6", B.move(id, 52, 44));
+    await tx("move quiet: B General e7-e6", () => B.move(id, 52, 44));
     const [, c1] = await A.getCheatHandles(id);
     await publicDecrypt(sdkA, "publicDecrypt B's cheat flag", [c1]);
-    await tx("move attack: A Scout a2xa7", A.move(id, 8, 48));
+    await tx("move attack: A Scout a2xa7", () => A.move(id, 8, 48));
   }
   const outcomeHandle: string = await A.getPendingOutcomeHandle(id);
   const out = await publicDecrypt(sdkA, "publicDecrypt fight outcome", [outcomeHandle]);
   const outcome = Object.values(out.clearValues)[0];
-  await tx("resolve fight", A.resolve(id, out.abiEncodedClearValues, out.decryptionProof));
+  await tx("resolve fight", () => A.resolve(id, out.abiEncodedClearValues, out.decryptionProof));
   const g = await A.getGame(id);
   console.log(
     `\nfight outcome = ${String(outcome)} (2 = both die); status = ${g.status} (4 = Active), turn = ${g.turn}`,
