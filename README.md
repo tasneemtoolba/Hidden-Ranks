@@ -1,110 +1,271 @@
-# FHEVM Hardhat Template
+# Hidden Ranks
 
-A Hardhat-based template for developing Fully Homomorphic Encryption (FHE) enabled Solidity smart contracts using the
-FHEVM protocol by Zama.
+**A two-player hidden-rank war game, played entirely on-chain on Sepolia with Zama FHEVM.**
 
-## Quick Start
+Each player sets out 10 pieces on an 8×8 board. Everyone can see where the pieces are, but nobody, not even the
+contract, can see what they are. When two pieces meet, the contract compares their encrypted ranks and reveals only who
+won. Capture the enemy Flag to win.
 
-For detailed instructions see:
-[FHEVM Hardhat Quick Start Tutorial](https://docs.zama.ai/protocol/solidity-guides/getting-started/quick-start-tutorial)
+Inspired by classic hidden-rank war games. These games could never run on a public chain before: put the ranks on-chain
+and anyone can read them; keep them off-chain and you need a trusted referee. With FHE, the contract _is_ the referee,
+and it never sees the pieces.
 
-### Prerequisites
-
-- **Node.js**: Version 20 or higher
-- **npm or yarn/pnpm**: Package manager
-
-### Installation
-
-1. **Install dependencies**
-
-   ```bash
-   npm install
-   ```
-
-2. **Set up environment variables**
-
-   ```bash
-   npx hardhat vars set MNEMONIC
-
-   # Set your Infura API key for network access
-   npx hardhat vars set INFURA_API_KEY
-
-   # Optional: Set Etherscan API key for contract verification
-   npx hardhat vars set ETHERSCAN_API_KEY
-   ```
-
-3. **Compile and test**
-
-   ```bash
-   npm run compile
-   npm run test
-   ```
-
-4. **Deploy to local network**
-
-   ```bash
-   # Start a local FHEVM-ready node
-   npx hardhat node
-   # Deploy to local network
-   npx hardhat deploy --network localhost
-   ```
-
-5. **Deploy to Sepolia Testnet**
-
-   ```bash
-   # Deploy to Sepolia
-   npx hardhat deploy --network sepolia
-   # Verify contract on Etherscan
-   npx hardhat verify --network sepolia <CONTRACT_ADDRESS>
-   ```
-
-6. **Test on Sepolia Testnet**
-
-   ```bash
-   # Once deployed, you can run a simple test on Sepolia.
-   npx hardhat test --network sepolia
-   ```
-
-## 📁 Project Structure
-
-```
-fhevm-hardhat-template/
-├── contracts/           # Smart contract source files
-│   └── FHECounter.sol   # Example FHE counter contract
-├── deploy/              # Deployment scripts
-├── tasks/               # Hardhat custom tasks
-├── test/                # Test files
-├── hardhat.config.ts    # Hardhat configuration
-└── package.json         # Dependencies and scripts
-```
-
-## 📜 Available Scripts
-
-| Script             | Description              |
-| ------------------ | ------------------------ |
-| `npm run compile`  | Compile all contracts    |
-| `npm run test`     | Run all tests            |
-| `npm run coverage` | Generate coverage report |
-| `npm run lint`     | Run linting checks       |
-| `npm run clean`    | Clean build artifacts    |
-
-## 📚 Documentation
-
-- [FHEVM Documentation](https://docs.zama.ai/fhevm)
-- [FHEVM Hardhat Setup Guide](https://docs.zama.ai/protocol/solidity-guides/getting-started/setup)
-- [FHEVM Testing Guide](https://docs.zama.ai/protocol/solidity-guides/development-guide/hardhat/write_test)
-- [FHEVM Hardhat Plugin](https://docs.zama.ai/protocol/solidity-guides/development-guide/hardhat)
-
-## 📄 License
-
-This project is licensed under the BSD-3-Clause-Clear License. See the [LICENSE](LICENSE) file for details.
-
-## 🆘 Support
-
-- **GitHub Issues**: [Report bugs or request features](https://github.com/zama-ai/fhevm/issues)
-- **Documentation**: [FHEVM Docs](https://docs.zama.ai)
-- **Community**: [Zama Discord](https://discord.gg/zama)
+|                   |                                                                             |
+| ----------------- | --------------------------------------------------------------------------- |
+| Network           | Sepolia (chain id 11155111)                                                 |
+| Contract          | _added after the Sepolia deployment, see [`deployments/`](deployments/)_    |
+| Live demo         | _added once the frontend is hosted_                                         |
+| Contract source   | [`contracts/HiddenRanks.sol`](contracts/HiddenRanks.sol), ~520 lines        |
+| Tests             | 52 contract tests (100% statements, 97% branches) + 19 frontend tests + E2E |
+| Gas and HCU table | [`docs/benchmarks.md`](docs/benchmarks.md)                                  |
 
 ---
 
-**Built with ❤️ by the Zama team**
+## How a game goes
+
+1. **Lobby.** Player A calls `createGame(turnDuration)`. Player B calls `joinGame`.
+2. **Setup.** Each player encrypts their 10 ranks in the browser and sends them with the squares they go on:
+   `commitSetup(id, encRanks[10], proof, squares[10])`. Squares must be on the player's two home rows.
+3. **Army check.** The contract checks _under encryption_ that each army is exactly Flag, Spy, 2× Scout, Miner, Captain,
+   General, Marshal, 2× Bomb. Only one encrypted bit per player is made public: "this army is valid". An invalid army
+   forfeits.
+4. **Moves.** One square up, down, left or right. Scouts run any distance in a straight line. Flags and Bombs never
+   move. Four lake squares block the middle of the board.
+5. **Fights.** Moving onto an enemy piece computes the outcome under encryption. Only the outcome is decrypted: attacker
+   wins, defender wins, both die, or flag captured. The ranks stay secret, even the winner's.
+6. **Settlement.** Every ending goes through `settle`, which checks both players' encrypted "has cheated" flags before
+   the result is final (see [Fairness](#fairness)).
+
+| Piece        | Count | Rule                                               |
+| ------------ | ----- | -------------------------------------------------- |
+| Marshal (10) | 1     | Highest rank. Loses only to the Spy and Bombs.     |
+| General (9)  | 1     |                                                    |
+| Captain (6)  | 1     |                                                    |
+| Miner (3)    | 1     | The only piece that defuses a Bomb.                |
+| Scout (2)    | 2     | Moves any number of empty squares in a line.       |
+| Spy (1)      | 1     | Kills the Marshal, but only when the Spy attacks.  |
+| Bomb (B)     | 2     | Never moves. Destroys any attacker except a Miner. |
+| Flag (F)     | 1     | Never moves. Lose it and you lose.                 |
+
+Higher rank wins, and equal ranks both die.
+
+---
+
+## Confidentiality design
+
+**What is encrypted, and why it matters.** Every piece's rank is a `euint8` that only its owner can decrypt. If ranks
+were public, the game would be over before it started. You would walk your Miner straight to the Bombs, your Spy
+straight to the Marshal, and your Scout straight to the Flag. Bluffing, the whole point of the game, would be gone.
+
+| Data                                      | Who can read it                                                  |
+| ----------------------------------------- | ---------------------------------------------------------------- |
+| Piece positions, whose turn, move history | Everyone (plaintext). The board is public, as in the board game. |
+| Each piece's rank                         | Only its owner (`FHE.allow(rank, player)`), plus the contract    |
+| Army validity (one bit per player)        | Public after setup                                               |
+| Fight outcome (0–4)                       | Public: the only thing a fight reveals                           |
+| Each player's running "has cheated" flag  | Public, so the opponent can prove a violation (see below)        |
+
+**What leaks, by design.** It's the same as the physical game:
+
+- Which pieces have moved shows they aren't the Flag or a Bomb.
+- A piece that moved more than one square is a Scout.
+- A fight shows which piece survived, but not the ranks involved.
+
+**The fight, under encryption** ([`_fight`](contracts/HiddenRanks.sol)):
+
+```solidity
+ebool defIsFlag = FHE.eq(def, FLAG);
+ebool defIsBomb = FHE.eq(def, BOMB);
+ebool atkIsMiner = FHE.eq(atk, MINER);
+ebool spyKillsMarshal = FHE.and(FHE.eq(atk, SPY), FHE.eq(def, MARSHAL));
+
+// Ordinary fight: higher rank wins, equal ranks both die.
+euint8 ordinary = FHE.select(FHE.eq(atk, def), BOTH_DIE, FHE.select(FHE.gt(atk, def), ATTACKER_WINS, DEFENDER_WINS));
+// Special cases, from lowest to highest priority.
+outcome = FHE.select(spyKillsMarshal, ATTACKER_WINS, ordinary);
+outcome = FHE.select(defIsBomb, FHE.select(atkIsMiner, ATTACKER_WINS, DEFENDER_WINS), outcome);
+outcome = FHE.select(defIsFlag, FLAG_CAPTURED, outcome);
+```
+
+There is no branching on secret data. Every rule is a `select`, so the contract computes all of them and keeps only the
+one that applies. The winning piece moves with its **own ciphertext handle**, so its rank is never re-encrypted or
+exposed.
+
+**Checking the army without seeing it.** Instead of 8 counters × 10 pieces (~240 FHE ops), the contract builds a packed
+histogram in one `euint64`, with 4 bits per rank: `hist += 1 << (rank * 4)`. It then compares that with the expected
+army in a single `FHE.eq`. A `< 16` check on the OR of all ranks stops an out-of-range rank from aliasing into a valid
+one; a test covers this. The whole setup costs 75 FHE ops, at 22% of the per-transaction HCU depth limit.
+
+**Hidden rules that depend on hidden ranks.** "Bombs and Flags can't move" and "only Scouts move more than one square"
+depend on the rank, so the contract can't reject such a move without revealing the rank. Instead each move updates an
+encrypted per-player flag: `cheated = cheated OR illegal`. How that flag is used is described under
+[Fairness](#fairness).
+
+---
+
+## Fairness
+
+Hidden Ranks has **no randomness**. Every outcome follows from the two players' encrypted setups and their public moves.
+Fairness comes from being able to verify every result:
+
+- **Every decryption the contract acts on is proven.** Army validity, fight outcomes and cheat flags are decrypted by
+  Zama's KMS. Anyone can submit them to the contract, which accepts them only with a valid KMS signature
+  (`FHE.checkSignatures`). A forged outcome reverts; tests cover forged fights and forged settlements.
+- **No one can cheat by moving a Bomb.** An illegal move is recorded in the encrypted cheat flag. The opponent's client
+  can publicly decrypt the flag and call `reportIllegal` to win at once.
+- **Nobody can win by cheating.** Flag capture, resignation, timeout, a report or an invalid army only _provisionally_
+  ends the game. `settle` then checks both players' cheat flags with a KMS proof:
+
+  | Winner cheated? | Loser cheated? | Result         |
+  | --------------- | -------------- | -------------- |
+  | no              | either         | Winner wins    |
+  | yes             | no             | **Loser wins** |
+  | yes             | yes            | Draw           |
+
+  A test covers this: a player moves a Bomb, later captures the Flag, and still loses at settlement.
+
+- **Illegal attacks lose on the spot.** If the attacking piece couldn't legally make that move, the fight's outcome
+  becomes "illegal move" (4) and the attacker forfeits.
+- **No stalling.** Each turn has a deadline. Missing it lets the opponent call `claimTimeoutWin`.
+- **Any client can push the game forward.** `resolve`, `resolveSetup` and `settle` are permissionless. The frontend
+  calls them for you, so the game never waits for one particular player.
+
+---
+
+## Architecture
+
+```mermaid
+sequenceDiagram
+    actor A as Player A (browser)
+    actor B as Player B (browser)
+    participant C as HiddenRanks.sol
+    participant Z as Zama FHEVM<br/>(coprocessor + KMS)
+
+    A->>A: encrypt 10 ranks (Zama SDK)
+    A->>C: commitSetup(encRanks, proof, squares)
+    B->>C: commitSetup(encRanks, proof, squares)
+    C->>Z: histogram check → ebool valid (public)
+    A->>Z: publicDecrypt(valid0, valid1)
+    Z-->>A: cleartexts + KMS proof
+    A->>C: resolveSetup(cleartexts, proof)
+    Note over A,C: game is Active
+    A->>Z: userDecrypt(own ranks) → shown only to A
+    A->>C: move(from, to) onto an enemy piece
+    C->>Z: _fight(atk, def) → euint8 outcome (public)
+    B->>Z: publicDecrypt(outcome)
+    B->>C: resolve(cleartexts, proof): pieces removed/moved
+    Note over A,C: …flag captured, timeout or resign…
+    A->>C: settle(cheat flags, proof): winner final
+```
+
+```
+contracts/HiddenRanks.sol           the game: lobby, setup check, moves, _fight, settlement
+contracts/test/HiddenRanksHarness   exposes _fight to unit tests
+test/HiddenRanks.ts                 52 tests on the FHEVM mock
+test/Benchmark.ts                   gas / FHE ops / HCU per action (BENCH=1)
+frontend/src/fhe/                   3-method FHE adapter: Zama SDK (Sepolia) or mock-utils (local)
+frontend/src/game/                  rules mirrored from the contract, hooks, automation
+frontend/src/screens/               Lobby → Setup → Battle → Game over
+frontend/e2e/                       Playwright: two players play a whole game in the browser
+docs/                               decisions, Zama API notes, benchmarks
+```
+
+The frontend talks to FHE through one small interface ([`frontend/src/fhe/types.ts`](frontend/src/fhe/types.ts)):
+`encryptU8`, `userDecrypt` and `publicDecrypt`. On Sepolia it uses `@zama-fhe/sdk`; on a local Hardhat node it uses
+`@fhevm/mock-utils`. The screens are the same in both cases.
+
+**Making encrypted state feel simple.**
+
+- Your own pieces show their ranks, decrypted in the browser. Enemy pieces show a "?".
+- After a fight a banner shows the revealed outcome.
+- Setup has a one-click valid layout and a random layout.
+- The UI only offers legal moves, so you never trip your own cheat flag by accident.
+- Decryption, fight resolution and settlement happen automatically; you never call `resolve` yourself.
+
+---
+
+## Run it
+
+Requires Node 20+ and npm 11 (the frontend lock file is written by npm 11).
+
+```bash
+npm install
+npm run compile
+npm test                 # 52 contract tests on the FHEVM mock
+npm run coverage
+npm run bench            # regenerates docs/benchmarks.md
+```
+
+**Play locally in the browser** (no wallet extension needed):
+
+```bash
+npm run node:local                       # terminal 1: Hardhat FHEVM mock node, deploys HiddenRanks
+cd frontend && npm install && npm run dev:local   # terminal 2: http://localhost:5173
+```
+
+Open two browser tabs and connect "Local player 1" and "Local player 2". Other checks:
+
+```bash
+cd frontend
+npm test                 # unit tests (rules mirror the contract)
+npm run e2e:local        # Playwright: full game, two players
+```
+
+**Sepolia:**
+
+```bash
+cp .env.example .env     # MNEMONIC with Sepolia ETH; never commit it
+npx hardhat deploy --network sepolia
+cd frontend && cp .env.example .env   # VITE_HIDDEN_RANKS_ADDRESS=<deployed address>
+npm run dev
+```
+
+---
+
+## Tests
+
+| Suite                      | What it covers                                                                                                                                                |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `_fight rules` (16)        | Every special case through a harness: Spy vs Marshal both ways, Miner vs Bomb, Bombs vs everything else, equal ranks, flag capture                            |
+| `lobby and setup`          | Valid and invalid armies, the rank-16 aliasing attack, both armies invalid, squares outside home rows, duplicates, each player decrypts only their own pieces |
+| `moves` / `board geometry` | Turn order, diagonals, lakes, jumping, sideways moves, Scout runs, board edges, illegal moves flagged and reported                                            |
+| `fights`                   | Scout vs Scout, Miner defuses a Bomb, a Bomb survives, Spy kills the Marshal, illegal attacks, forged outcomes                                                |
+| `endings` / `guards`       | Flag capture, the cheat-then-win case, both cheated, forged settlement, resign, timeouts, cancel, every wrong-status call                                     |
+| Frontend unit (vitest)     | Move rules and layouts; reads `HiddenRanks.sol` to check that ranks, outcomes, army and lakes match the contract                                              |
+| Frontend E2E (Playwright)  | Two browser sessions play lobby → setup → moves → fights → game over against a local node                                                                     |
+
+CI runs lint, formatting, contract tests, coverage, frontend type check, unit tests and build on every PR.
+
+---
+
+## Cost
+
+From [`docs/benchmarks.md`](docs/benchmarks.md):
+
+| Action                  | Gas   | HCU   | HCU depth (limit 5M) |
+| ----------------------- | ----- | ----- | -------------------- |
+| commitSetup (10 pieces) | 1.96M | 4.48M | 1.97M                |
+| quiet move              | 191k  | 158k  | 103k                 |
+| attack (fight)          | 461k  | 957k  | 389k                 |
+| resolve / settle        | ~105k | none  | none                 |
+
+---
+
+## Roadmap
+
+- **Confidential stakes:** escrow cUSDT (ERC-7984) at `joinGame` and pay the winner in `settle`. The settlement gate
+  already exists for this.
+- **Bitboards:** pack board state into 64-bit masks to cut gas and FHE ops per move. That makes a bigger board with a
+  full-size army affordable.
+- **Fog of war:** hide positions too, not just ranks.
+- **Rematches and ELO,** recorded on-chain.
+
+## Further reading
+
+- [`docs/decisions.md`](docs/decisions.md): every design decision and why it was made.
+- [`docs/zama-notes.md`](docs/zama-notes.md): the exact Zama APIs and versions used.
+- [`docs/benchmarks.md`](docs/benchmarks.md): gas, FHE ops and HCU per action.
+
+## License
+
+BSD-3-Clause-Clear (inherited from the Zama FHEVM Hardhat template).
