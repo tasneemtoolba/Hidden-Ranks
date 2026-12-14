@@ -225,9 +225,9 @@ button.pill {
   gap: 14px;
 }
 .eyebrow {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 600;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--muted);
   margin-bottom: 14px;
@@ -459,8 +459,8 @@ button.pill {
   gap: 14px;
 }
 .avatar {
-  width: 52px;
-  height: 52px;
+  width: 46px;
+  height: 46px;
   border-radius: 50%;
   border: 2px solid var(--red-line);
   background: radial-gradient(circle at 35% 30%, #5a1d1a, #2a0d0c);
@@ -474,7 +474,7 @@ button.pill {
 }
 .opponent__sub {
   color: var(--red-text);
-  font-size: 0.92rem;
+  font-size: 0.84rem;
 }
 
 .roster {
@@ -848,7 +848,7 @@ button.pill {
   box-shadow:
     0 0 0 3px #15100a,
     0 0 0 6px var(--brass-hi),
-    0 0 28px rgba(232, 199, 122, 0.55);
+    0 0 34px 6px rgba(232, 199, 122, 0.6);
   transform: translateY(-2px);
 }
 .sq:not(:disabled):hover .tile--mine {
