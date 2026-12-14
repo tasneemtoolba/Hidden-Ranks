@@ -6,6 +6,7 @@
   --card-2: #211a12;
   --line: #3b2f1f;
   --line-2: #574428;
+  --card-line: rgba(232, 199, 122, 0.2);
   --brass-hi: #e8c77a;
   --brass-lo: #a87b34;
   --brass: linear-gradient(180deg, var(--brass-hi), var(--brass-lo));
@@ -42,7 +43,7 @@ body {
   min-height: 100vh;
   /* A very faint repeating ciphertext under a radial war-room glow. */
   background:
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='26'><text x='0' y='17' font-family='monospace' font-size='13' fill='%23e8c77a' fill-opacity='0.055'>0x9f3a…c71e ▓▓</text></svg>"),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='26'><text x='0' y='17' font-family='monospace' font-size='13' fill='%23e8c77a' fill-opacity='0.025'>0x9f3a…c71e ▓▓</text></svg>"),
     radial-gradient(ellipse at 50% 30%, var(--bg-1) 0%, #17120c 55%, var(--bg-0) 100%);
   background-attachment: fixed;
 }
@@ -180,6 +181,7 @@ button.pill {
 
 .footer {
   margin-top: 28px;
+  padding-bottom: 24px;
   text-align: center;
   color: var(--muted);
   font-size: 0.9rem;
@@ -208,9 +210,9 @@ button.pill {
 
 .card {
   background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  padding: 28px;
+  border: 1px solid var(--card-line);
+  border-radius: 18px;
+  padding: 22px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
   backdrop-filter: blur(2px);
 }
