@@ -67,12 +67,13 @@ async function run(): Promise<Row[]> {
     return receipt;
   };
 
+  let id = 1n;
   const commit = async (who: typeof alice, squares: number[]) => {
     const input = fhevm.createEncryptedInput(addr, who.address);
     for (const [, rank] of ARMY) input.add8(rank);
     const enc = await input.encrypt();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return game.connect(who).commitSetup(1, enc.handles as any, enc.inputProof, squares as any);
+    return game.connect(who).commitSetup(id, enc.handles as any, enc.inputProof, squares as any);
   };
   const publicProof = async (handles: string[]) => {
     const r = await fhevm.publicDecrypt([...new Set(handles)]);
@@ -80,7 +81,7 @@ async function run(): Promise<Row[]> {
   };
 
   await measure("createGame", game.connect(alice).createGame(600));
-  await measure("joinGame", game.connect(bob).joinGame(1));
+  await measure("joinGame (incl. encrypted coin flip)", game.connect(bob).joinGame(1));
   await measure(
     "commitSetup (10 encrypted ranks + army check)",
     commit(
@@ -92,19 +93,37 @@ async function run(): Promise<Row[]> {
     bob,
     ARMY.map(([sq]) => mirror(sq)),
   );
-  const [v0, v1] = await game.getArmyValidHandles(1);
-  await measure("resolveSetup (verify KMS proof)", game.resolveSetup(1, ...(await publicProof([v0, v1]))));
+  const setupHandles = async () => [...(await game.getArmyValidHandles(id)), await game.getFirstMoveHandle(id)];
+  await measure(
+    "resolveSetup (verify KMS proof, 2 armies + coin)",
+    game.resolveSetup(id, ...(await publicProof(await setupHandles()))),
+  );
+  // The script below assumes player 0 moves first: replay setup (unmeasured) until the coin says so.
+  while (Number((await game.getGame(id)).turn) !== 0) {
+    await game.connect(alice).createGame(600);
+    id = await game.gameCount();
+    await game.connect(bob).joinGame(id);
+    await commit(
+      alice,
+      ARMY.map(([sq]) => sq),
+    );
+    await commit(
+      bob,
+      ARMY.map(([sq]) => mirror(sq)),
+    );
+    await game.resolveSetup(id, ...(await publicProof(await setupHandles())));
+  }
 
-  await measure("move: quiet, 1 square", game.connect(alice).move(1, 12, 20));
-  await measure("move: quiet, Scout 4 squares", game.connect(bob).move(1, 48, 16));
-  await game.connect(alice).move(1, 9, 17);
-  await measure("move: attack (legality + _fight)", game.connect(bob).move(1, 16, 17));
-  const outcome = await game.getPendingOutcomeHandle(1);
-  await measure("resolve fight (verify KMS proof)", game.connect(carol).resolve(1, ...(await publicProof([outcome]))));
+  await measure("move: quiet, 1 square", game.connect(alice).move(id, 12, 20));
+  await measure("move: quiet, Scout 4 squares", game.connect(bob).move(id, 48, 16));
+  await game.connect(alice).move(id, 9, 17);
+  await measure("move: attack (legality + _fight)", game.connect(bob).move(id, 16, 17));
+  const outcome = await game.getPendingOutcomeHandle(id);
+  await measure("resolve fight (verify KMS proof)", game.connect(carol).resolve(id, ...(await publicProof([outcome]))));
 
-  await measure("resign", game.connect(alice).resign(1));
-  const [c0, c1] = await game.getCheatHandles(1);
-  await measure("settle (verify both cheat flags)", game.connect(carol).settle(1, ...(await publicProof([c0, c1]))));
+  await measure("resign", game.connect(alice).resign(id));
+  const [c0, c1] = await game.getCheatHandles(id);
+  await measure("settle (verify both cheat flags)", game.connect(carol).settle(id, ...(await publicProof([c0, c1]))));
 
   // _fight alone, through the test harness (includes importing the two encrypted inputs).
   const hAddr = await harness.getAddress();
