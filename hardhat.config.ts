@@ -15,6 +15,8 @@ import "./tasks/accounts";
 // Secrets come from .env (see .env.example) or `npx hardhat vars set`. Never commit .env.
 const MNEMONIC: string =
   process.env.MNEMONIC || vars.get("MNEMONIC", "test test test test test test test test test test test junk");
+// Sepolia deployer: PRIVATE_KEY if set, otherwise accounts derived from MNEMONIC.
+const PRIVATE_KEY = process.env.PRIVATE_KEY?.replace(/^(0x)?/, "0x");
 const SEPOLIA_RPC_URL: string =
   process.env.SEPOLIA_RPC_URL || vars.get("SEPOLIA_RPC_URL", "https://ethereum-sepolia-rpc.publicnode.com");
 
@@ -51,11 +53,7 @@ const config: HardhatUserConfig = {
       url: "http://localhost:8545",
     },
     sepolia: {
-      accounts: {
-        mnemonic: MNEMONIC,
-        path: "m/44'/60'/0'/0/",
-        count: 10,
-      },
+      accounts: PRIVATE_KEY ? [PRIVATE_KEY] : { mnemonic: MNEMONIC, path: "m/44'/60'/0'/0/", count: 10 },
       chainId: 11155111,
       url: SEPOLIA_RPC_URL,
     },

@@ -86,10 +86,10 @@
     "chain": "hardhat node --network hardhat --no-deploy",
     "deploy:localhost": "hardhat deploy --network localhost",
     "deploy:sepolia": "hardhat deploy --network sepolia",
-    "verify:sepolia": "hardhat verify --network sepolia",
     "export:abi": "node scripts/export-abi.mjs",
     "node:local": "hardhat node --port 8545",
     "bench": "cross-env BENCH=1 hardhat test test/Benchmark.ts && prettier --write docs/benchmarks.md",
+    "verify:sepolia": "tsx scripts/verify-sourcify.mts",
     "smoke:sepolia": "tsx scripts/sepolia-smoke.mts"
   },
   "overrides": {
