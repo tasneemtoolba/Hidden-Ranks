@@ -23,3 +23,7 @@ coverage.json
 package-lock.json
 pnpm-lock.yaml
 yarn.lock
+
+# frontend test output
+frontend/test-results
+frontend/playwright-report
