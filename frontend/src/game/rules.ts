@@ -19,14 +19,14 @@ export interface PieceInfo {
 }
 
 export const PIECES: Record<number, PieceInfo> = {
-  0: { rank: 0, name: "Flag", short: "F", blurb: "Immovable. Lose it and you lose the war." },
-  1: { rank: 1, name: "Spy", short: "S", blurb: "Defeats the Marshal, but only when the Spy attacks." },
+  0: { rank: 0, name: "Flag", short: "⚑", blurb: "Immovable. Lose it and you lose the war." },
+  1: { rank: 1, name: "Spy", short: "1", blurb: "Defeats the Marshal, but only when the Spy attacks." },
   2: { rank: 2, name: "Scout", short: "2", blurb: "Moves any number of empty squares in a straight line." },
   3: { rank: 3, name: "Miner", short: "3", blurb: "The only piece that defuses a Bomb." },
   6: { rank: 6, name: "Captain", short: "6", blurb: "Solid mid-rank officer." },
   9: { rank: 9, name: "General", short: "9", blurb: "Second only to the Marshal." },
   10: { rank: 10, name: "Marshal", short: "10", blurb: "Highest rank. Fears only the Spy and Bombs." },
-  11: { rank: 11, name: "Bomb", short: "B", blurb: "Immovable. Destroys any attacker except a Miner." },
+  11: { rank: 11, name: "Bomb", short: "💣", blurb: "Immovable. Destroys any attacker except a Miner." },
 };
 
 /** The 10 ranks every army must contain. */
@@ -54,12 +54,15 @@ export enum Outcome {
 }
 
 export const OUTCOME_TEXT: Record<number, string> = {
-  0: "Attacker wins",
-  1: "Defender wins",
-  2: "Both pieces fall",
-  3: "Flag captured!",
-  4: "Illegal move: the attacker forfeits",
+  0: "Attacker won",
+  1: "Defender won",
+  2: "Both fell",
+  3: "Flag captured",
+  4: "Illegal move: attacker forfeits",
 };
+
+/** Roster order, as in the mockup: strongest first. */
+export const ROSTER = [10, 9, 6, 3, 2, 1, 11, 0] as const;
 
 export const row = (sq: number) => Math.floor(sq / 8);
 export const col = (sq: number) => sq % 8;
