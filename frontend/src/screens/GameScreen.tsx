@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useAccount } from "wagmi";
+import { useConnectModal } from "@rainbow-me/rainbowkit";
 import { useAutomation, useGame, useMyRanks, useTx } from "../game/hooks";
 import { Status, squareName } from "../game/rules";
 import { FightOverlay, type FightMoment } from "../components/FightOverlay";
@@ -8,6 +9,7 @@ import { Setup } from "./Setup";
 import { Battle } from "./Battle";
 import { GameOver } from "./GameOver";
 import { ErrorNote } from "../components/ErrorNote";
+import { short } from "../components/Board";
 
 function useNow() {
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
@@ -23,6 +25,7 @@ const OVERLAY_MS = 1600;
 
 export function GameScreen({ id }: { id: bigint }) {
   const { address } = useAccount();
+  const { openConnectModal } = useConnectModal();
   const { data: game, isLoading, error: loadError } = useGame(id);
   const now = useNow();
   const { send, pending, stage, error } = useTx();
@@ -75,7 +78,27 @@ export function GameScreen({ id }: { id: bigint }) {
   const lastFight = game.log.filter((e) => e.attack).pop();
 
   let body;
-  if (game.status === Status.WaitingForOpponent) {
+  if (game.status === Status.WaitingForOpponent && me !== 0) {
+    // Someone who opened the shared link: let them take the challenge.
+    body = (
+      <section className="card card--narrow center">
+        <div className="eyebrow">Game #{id.toString()}</div>
+        <h2 className="title">You've been challenged</h2>
+        <p className="muted">
+          {short(game.players[0])} is waiting for an opponent. Join to deploy your encrypted army.
+        </p>
+        {address ? (
+          <button className="btn btn--brass" onClick={() => send("joinGame", [id])} disabled={!!pending}>
+            {pending === "joinGame" ? (stage ?? "Joining…") : "Join game"}
+          </button>
+        ) : (
+          <button className="btn btn--brass" onClick={openConnectModal}>
+            Connect wallet to join
+          </button>
+        )}
+      </section>
+    );
+  } else if (game.status === Status.WaitingForOpponent) {
     body = (
       <section className="card card--narrow center">
         <div className="eyebrow">Game #{id.toString()}</div>
@@ -88,11 +111,9 @@ export function GameScreen({ id }: { id: bigint }) {
           </button>
         </div>
         <Progress label="Waiting for an opponent to join…" />
-        {me === 0 && (
-          <button className="btn btn--ghost-red" onClick={() => send("cancel", [id])} disabled={!!pending}>
-            {pending === "cancel" ? (stage ?? "Cancelling…") : "Cancel game"}
-          </button>
-        )}
+        <button className="btn btn--ghost-red" onClick={() => send("cancel", [id])} disabled={!!pending}>
+          {pending === "cancel" ? (stage ?? "Cancelling…") : "Cancel game"}
+        </button>
       </section>
     );
   } else if (game.status === Status.Setup) {
