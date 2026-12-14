@@ -79,14 +79,17 @@ contract HiddenRanks is ZamaEthereumConfig {
     mapping(uint256 => ebool[2]) internal _cheated;
     /// @dev encrypted outcome of the fight being resolved.
     mapping(uint256 => euint8) internal _pendingOutcome;
+    /// @dev encrypted coin flip, drawn on-chain at join: true = the creator (player 0) moves first.
+    ///      Revealed only after both armies are committed, so nobody can tailor a setup to it.
+    mapping(uint256 => ebool) internal _creatorFirst;
 
     // ───────────────────────────── Events ─────────────────────────────
 
     event GameCreated(uint256 indexed gameId, address indexed creator, uint32 turnDuration);
     event GameJoined(uint256 indexed gameId, address indexed opponent);
     event SetupCommitted(uint256 indexed gameId, uint8 indexed player, uint8[10] squares);
-    event SetupCheckRequested(uint256 indexed gameId, bytes32 valid0, bytes32 valid1);
-    event GameStarted(uint256 indexed gameId);
+    event SetupCheckRequested(uint256 indexed gameId, bytes32 valid0, bytes32 valid1, bytes32 creatorFirst);
+    event GameStarted(uint256 indexed gameId, uint8 firstPlayer);
     event Moved(uint256 indexed gameId, uint8 indexed player, uint8 from, uint8 to, bytes32 cheatedHandle);
     event FightStarted(uint256 indexed gameId, uint8 indexed attacker, uint8 from, uint8 to, bytes32 outcomeHandle);
     event FightResolved(uint256 indexed gameId, uint8 from, uint8 to, uint8 outcome);
@@ -134,6 +137,11 @@ contract HiddenRanks is ZamaEthereumConfig {
             FHE.makePubliclyDecryptable(clean);
             _cheated[gameId][p] = clean;
         }
+
+        // Who moves first: encrypted on-chain randomness, kept secret until both armies are committed.
+        ebool coin = FHE.randEbool();
+        FHE.allowThis(coin);
+        _creatorFirst[gameId] = coin;
         emit GameJoined(gameId, msg.sender);
     }
 
@@ -169,29 +177,35 @@ contract HiddenRanks is ZamaEthereumConfig {
         g.committed[p] = true;
         emit SetupCommitted(gameId, p, squares);
 
-        if (g.committed[0] && g.committed[1]) {
-            FHE.makePubliclyDecryptable(_armyValid[gameId][0]);
-            FHE.makePubliclyDecryptable(_armyValid[gameId][1]);
-            g.status = Status.SetupCheck;
-            emit SetupCheckRequested(
-                gameId,
-                FHE.toBytes32(_armyValid[gameId][0]),
-                FHE.toBytes32(_armyValid[gameId][1])
-            );
-        }
+        if (g.committed[0] && g.committed[1]) _requestSetupCheck(gameId);
     }
 
-    /// @notice Anyone can submit the public decryption of both army-validity flags.
+    /// @dev Both armies are in: reveal the two validity bits and the first-move coin.
+    function _requestSetupCheck(uint256 gameId) internal {
+        FHE.makePubliclyDecryptable(_armyValid[gameId][0]);
+        FHE.makePubliclyDecryptable(_armyValid[gameId][1]);
+        FHE.makePubliclyDecryptable(_creatorFirst[gameId]);
+        _games[gameId].status = Status.SetupCheck;
+        emit SetupCheckRequested(
+            gameId,
+            FHE.toBytes32(_armyValid[gameId][0]),
+            FHE.toBytes32(_armyValid[gameId][1]),
+            FHE.toBytes32(_creatorFirst[gameId])
+        );
+    }
+
+    /// @notice Anyone can submit the public decryption of both army-validity flags and the first-move coin,
+    ///         in that order (`valid0, valid1, creatorFirst`; `valid1` omitted if it shares `valid0`'s handle).
     function resolveSetup(uint256 gameId, bytes calldata cleartexts, bytes calldata proof) external {
         Game storage g = _games[gameId];
         require(g.status == Status.SetupCheck, BadStatus());
-        (bool valid0, bool valid1) = _checkBoolPair(_armyValid[gameId][0], _armyValid[gameId][1], cleartexts, proof);
+        (bool valid0, bool valid1, bool creatorFirst) = _checkSetup(gameId, cleartexts, proof);
 
         if (valid0 && valid1) {
             g.status = Status.Active;
-            g.turn = 0;
+            g.turn = creatorFirst ? 0 : 1;
             g.deadline = uint64(block.timestamp) + g.turnDuration;
-            emit GameStarted(gameId);
+            emit GameStarted(gameId, g.turn);
         } else if (valid0 || valid1) {
             _requestSettlement(gameId, valid0 ? 0 : 1); // an invalid army forfeits
         } else {
@@ -409,6 +423,10 @@ contract HiddenRanks is ZamaEthereumConfig {
         return (FHE.toBytes32(_armyValid[gameId][0]), FHE.toBytes32(_armyValid[gameId][1]));
     }
 
+    function getFirstMoveHandle(uint256 gameId) external view returns (bytes32) {
+        return FHE.toBytes32(_creatorFirst[gameId]);
+    }
+
     function getPendingOutcomeHandle(uint256 gameId) external view returns (bytes32) {
         return FHE.toBytes32(_pendingOutcome[gameId]);
     }
@@ -482,6 +500,31 @@ contract HiddenRanks is ZamaEthereumConfig {
         handles[1] = hb;
         FHE.checkSignatures(handles, cleartexts, proof);
         (va, vb) = abi.decode(cleartexts, (bool, bool));
+    }
+
+    /// @dev Verifies one KMS proof over [valid0, valid1, creatorFirst] (deduplicating equal army handles).
+    function _checkSetup(
+        uint256 gameId,
+        bytes calldata cleartexts,
+        bytes calldata proof
+    ) internal returns (bool valid0, bool valid1, bool creatorFirst) {
+        bytes32 h0 = FHE.toBytes32(_armyValid[gameId][0]);
+        bytes32 h1 = FHE.toBytes32(_armyValid[gameId][1]);
+        bytes32 hc = FHE.toBytes32(_creatorFirst[gameId]);
+        if (h0 == h1) {
+            bytes32[] memory two = new bytes32[](2);
+            two[0] = h0;
+            two[1] = hc;
+            FHE.checkSignatures(two, cleartexts, proof);
+            (valid0, creatorFirst) = abi.decode(cleartexts, (bool, bool));
+            return (valid0, valid0, creatorFirst);
+        }
+        bytes32[] memory handles = new bytes32[](3);
+        handles[0] = h0;
+        handles[1] = h1;
+        handles[2] = hc;
+        FHE.checkSignatures(handles, cleartexts, proof);
+        (valid0, valid1, creatorFirst) = abi.decode(cleartexts, (bool, bool, bool));
     }
 
     function _relocate(uint256 gameId, uint8 from, uint8 to) internal {
